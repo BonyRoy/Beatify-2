@@ -226,63 +226,6 @@
   pointer-events: none;
 }
 
-/*
- * Portrait: rotate video 90° and swap viewport W/H so landscape-shaped clips use full screen.
- * Margin-based centering (not translate%) — transform order with rotate was shrinking/misplacing the layer on mobile.
- */
-@media (orientation: portrait) {
-  .footer--fullscreen.footer--fullscreen--video-fullbleed
-    .player__track-video--fullscreen.player__track-video--rotated-90 {
-    position: fixed;
-    left: 50%;
-    top: 50%;
-    right: auto;
-    bottom: auto;
-    width: 100vh;
-    height: 100vw;
-    width: 100dvh;
-    height: 100dvw;
-    max-width: none;
-    max-height: none;
-    margin-left: -50vh;
-    margin-top: -50vw;
-    margin-left: -50dvh;
-    margin-top: -50dvw;
-    padding: 0;
-    transform: rotate(90deg);
-    transform-origin: center center;
-    -webkit-backface-visibility: hidden;
-    backface-visibility: hidden;
-    object-fit: cover;
-    object-position: center center;
-    background: #000;
-    /* Do not set inset: auto — it overrides left/top and breaks centering (video stuck top-left). */
-  }
-}
-
-/* Already landscape: no CSS rotation */
-@media (orientation: landscape) {
-  .footer--fullscreen.footer--fullscreen--video-fullbleed
-    .player__track-video--fullscreen.player__track-video--rotated-90 {
-    position: fixed;
-    inset: 0;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    max-height: 100dvh;
-    max-height: 100lvh;
-    margin: 0;
-    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
-      env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
-    box-sizing: border-box;
-    transform: none;
-    object-fit: cover;
-    object-position: center center;
-    background: #000;
-  }
-}
-
 .player__fullscreen-video-spacer {
   flex: 1 1 auto;
   min-height: min(42vh, 360px);
@@ -377,6 +320,7 @@
 }
 
 .player__fullscreen-controls-dock--mp4 {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -401,7 +345,53 @@
   z-index: 2;
 }
 
+.player__fullscreen-dock-content {
+  display: contents;
+}
+
+.player__fullscreen-dock-content[hidden] {
+  display: none;
+}
+
+.player__fullscreen-controls-dock--collapsed {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+
+.player__fullscreen-video-settings {
+  position: absolute;
+  left: max(1rem, env(safe-area-inset-left, 0px));
+  bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 26%);
+  border-radius: 50%;
+  background: rgb(12 12 12 / 75%);
+  color: #fff;
+  cursor: pointer;
+}
+
+.player__fullscreen-video-settings:hover,
+.player__fullscreen-video-settings[aria-expanded="true"] {
+  background: rgb(12 12 12 / 94%);
+}
+
+.player__fullscreen-video-settings:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
 .player__fullscreen-controls-dock--mp4 .player__fullscreen-info {
+  box-sizing: border-box;
   padding: 0;
   margin: 0;
   width: 100%;
@@ -413,41 +403,10 @@
 }
 
 .player__fullscreen-controls-dock--mp4 .player__fullscreen-extra-controls {
-  padding-left: 0;
-  padding-right: 0;
+  min-height: 44px;
+  padding: 0;
   margin-top: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.player__fullscreen-rotate-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.35rem 0.65rem;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 0.8rem;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.player__fullscreen-rotate-toggle--active {
-  border-color: rgba(56, 189, 248, 0.55);
-  background: rgba(56, 189, 248, 0.16);
-  color: #fff;
-}
-
-.player__fullscreen-rotate-toggle__label {
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  justify-content: flex-end;
 }
 
 .footer--fullscreen.footer--fullscreen--video-fullbleed

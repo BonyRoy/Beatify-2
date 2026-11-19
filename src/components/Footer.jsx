@@ -5,8 +5,10 @@ import React, {
   useState,
   useMemo,
 } from "react";
+import { Settings } from "lucide-react";
 import { createPortal } from "react-dom";
 import { usePlayer } from "../context/PlayerContext";
+import { useListeningHistory } from "../context/ListeningHistoryContext";
 import { useAlbumArt } from "../context/AlbumArtContext";
 import { useTrackPlayCounts } from "../context/TrackPlayCountsContext";
 import {
@@ -131,26 +133,31 @@ const SpinnerIcon = () => (
   </svg>
 );
 
-/** 90° rotate — portrait phone: swap logical W/H so landscape-shaped video can fill screen. */
-const VideoRotate90Icon = () => (
-  <svg
-    width="20"
-    height="20"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M21 12a9 9 0 1 1-3-6.7" />
-    <polyline points="21 3 21 9 15 9" />
-  </svg>
-);
+const PLAY_COUNT_THRESHOLD_SEC = 30;
+
+// Merge the played ranges from the main player and its background audio handoff.
+const getPlayedDuration = (...elements) => {
+  const ranges = [];
+  for (const element of elements) {
+    const played = element?.played;
+    for (let index = 0; index < (played?.length ?? 0); index += 1) {
+      ranges.push([played.start(index), played.end(index)]);
+    }
+  }
+  ranges.sort(([a], [b]) => a - b);
+
+  let duration = 0;
+  let end = 0;
+  for (const [start, nextEnd] of ranges) {
+    duration += Math.max(0, nextEnd - Math.max(end, start));
+    end = Math.max(end, nextEnd);
+  }
+  return duration;
+};
 
 const Footer = () => {
   const { getAlbumArt, fetchAlbumArt } = useAlbumArt();
+  const { recordTrackPlay } = useListeningHistory();
   const { incrementPlayCount } = useTrackPlayCounts();
   const {
     currentTrack,
@@ -215,12 +222,10 @@ const Footer = () => {
   const [isMobile, setIsMobile] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
+  const [videoControlsExpanded, setVideoControlsExpanded] = useState(false);
   const [dynamicBgGradient, setDynamicBgGradient] = useState(null);
   const [isClosingFullscreen, setIsClosingFullscreen] = useState(false);
   const [fullscreenEntered, setFullscreenEntered] = useState(false);
-  /** MP4 fullscreen portrait: rotate video layer 90° + swap dimensions (landscape-style full bleed). */
-  const [fullscreenVideoRotated90, setFullscreenVideoRotated90] =
-    useState(false);
   /** Laptop/desktop: floating modal for larger video (mobile uses full-screen sheet). */
   const [desktopVideoModalOpen, setDesktopVideoModalOpen] = useState(false);
   const pausedForCallRef = useRef(false);
@@ -237,6 +242,7 @@ const Footer = () => {
   const preloadStartedRef = useRef(false);
   const transitionAt2SecTriggeredRef = useRef(false);
   const playCountIncrementedRef = useRef(false);
+  const listeningHistoryRecordedRef = useRef(false);
   const swipeStartYRef = useRef(null);
   const footerRef = useRef(null);
   /** Hidden <audio> for MP4: iOS/Android pause <video> in background; same file in <audio> often keeps playing. */
@@ -286,7 +292,7 @@ const Footer = () => {
 
   useEffect(() => {
     if (!isFullScreen || !isVideoTrack) {
-      setFullscreenVideoRotated90(false);
+      setVideoControlsExpanded(false);
     }
   }, [isFullScreen, isVideoTrack, audioTrackLoadKey]);
 
@@ -402,11 +408,11 @@ const Footer = () => {
     (e) => {
       if (!isFullScreen || !isMobile) return;
       if (
+        e.target.closest(".player__fullscreen-video-settings") ||
         e.target.closest(".player__fullscreen-progress") ||
         e.target.closest(".player__fullscreen-controls") ||
         e.target.closest(".player__fullscreen-extra-controls") ||
-        e.target.closest(".player__fullscreen-close") ||
-        e.target.closest(".player__fullscreen-rotate-toggle")
+        e.target.closest(".player__fullscreen-close")
       ) {
         return;
       }
@@ -630,15 +636,20 @@ const Footer = () => {
         : url;
 
     let cancelled = false;
-    extractDominantColors(fetchUrl, 2).then((colors) => {
+    extractDominantColors(fetchUrl, 5).then((colors) => {
       if (cancelled || !colors?.length) {
         if (!cancelled) setDynamicBgGradient(null);
         return;
       }
       const gradientColors = toDarkGradientColors(colors);
       if (!cancelled && gradientColors?.length) {
-        const gradient = `linear-gradient(135deg, ${gradientColors[0]} 0%, ${gradientColors[1] || gradientColors[0]} 50%, #030303 100%)`;
-        setDynamicBgGradient(gradient);
+        const lastStop = Math.max(1, gradientColors.length - 1);
+        const stops = gradientColors.map(
+          (color, index) => `${color} ${Math.round((index / lastStop) * 80)}%`,
+        );
+        setDynamicBgGradient(
+          `linear-gradient(135deg, ${stops.join(", ")}, #030303 100%)`,
+        );
       }
     });
     return () => {
@@ -753,6 +764,7 @@ const Footer = () => {
     preloadStartedRef.current = false;
     transitionAt2SecTriggeredRef.current = false;
     playCountIncrementedRef.current = false;
+    listeningHistoryRecordedRef.current = false;
     mp4BackgroundHandoffRef.current = false;
     if (backgroundAudioRef.current) {
       try {
@@ -768,8 +780,6 @@ const Footer = () => {
       preloadAudioRef.current = null;
     }
   }, [currentTrack]);
-
-  const PLAY_COUNT_THRESHOLD_SEC = 30;
 
   // Handle time updates
   const handleTimeUpdate = useCallback(() => {
@@ -787,6 +797,17 @@ const Footer = () => {
         playCountIncrementedRef.current = true;
         incrementPlayCount(currentTrack);
         recordPersonalListen(currentTrack).catch(() => {});
+      }
+
+      if (
+        currentTrack &&
+        !listeningHistoryRecordedRef.current &&
+        lastLoadedTrackKeyRef.current === audioTrackLoadKey &&
+        getPlayedDuration(mediaRef.current, backgroundAudioRef.current) >=
+          PLAY_COUNT_THRESHOLD_SEC
+      ) {
+        listeningHistoryRecordedRef.current = true;
+        recordTrackPlay(currentTrack);
       }
 
       const audioDuration = el.duration;
@@ -856,7 +877,15 @@ const Footer = () => {
         }, 2000);
       }
     }
-  }, [updateTime, currentTrack, playlist, playNextTrack, incrementPlayCount]);
+  }, [
+    updateTime,
+    currentTrack,
+    playlist,
+    playNextTrack,
+    incrementPlayCount,
+    recordTrackPlay,
+    audioTrackLoadKey,
+  ]);
 
   // Handle loaded metadata
   const handleLoadedMetadata = useCallback(() => {
@@ -2281,7 +2310,7 @@ const Footer = () => {
       window.removeEventListener("resize", resizeHandler);
       window.removeEventListener("load", checkOverflow);
     };
-  }, [currentTrack, isFullScreen]);
+  }, [currentTrack, isFullScreen, videoControlsExpanded]);
 
   // Get album art URL - stored URLs or cached extracted from MP3 (AlbumArtContext)
   const albumArtUrl = currentTrack ? getAlbumArt(currentTrack) : null;
@@ -2366,161 +2395,161 @@ const Footer = () => {
                 <div
                   className={
                     isVideoTrack
-                      ? "player__fullscreen-controls-dock player__fullscreen-controls-dock--mp4"
+                      ? `player__fullscreen-controls-dock player__fullscreen-controls-dock--mp4${videoControlsExpanded ? "" : " player__fullscreen-controls-dock--collapsed"}`
                       : "player__fullscreen-controls-dock player__fullscreen-controls-dock--plain"
                   }
                 >
-                  {/* Song Info (inside smoked dock for MP4; plain dock uses display:contents) */}
-                  <div className="player__fullscreen-info">
-                    <h3 className="player__fullscreen-title">
-                      {currentTrack.name || "Unknown Track"}
-                    </h3>
-                    <div className="player__fullscreen-artist-wrapper">
-                      <div
-                        className={`player__fullscreen-artist-inner ${shouldScrollFullscreenArtist ? "player__fullscreen-artist--scroll" : ""}`}
-                        style={
-                          shouldScrollFullscreenArtist
-                            ? {
-                                "--scroll-duration": `${fullscreenArtistDuration}s`,
-                              }
-                            : {}
-                        }
-                      >
-                        <p
-                          ref={fullscreenArtistRef}
-                          className="player__fullscreen-artist"
+                  {isVideoTrack && (
+                    <button
+                      type="button"
+                      className="player__fullscreen-video-settings"
+                      aria-label={videoControlsExpanded ? "Hide video controls" : "Show video controls"}
+                      aria-expanded={videoControlsExpanded}
+                      aria-controls="fullscreen-video-controls"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setShowSpeedMenu(false);
+                        setVideoControlsExpanded((expanded) => !expanded);
+                      }}
+                    >
+                      <Settings size={20} aria-hidden="true" />
+                    </button>
+                  )}
+                  <div
+                    id={isVideoTrack ? "fullscreen-video-controls" : undefined}
+                    className="player__fullscreen-dock-content"
+                    hidden={isVideoTrack && !videoControlsExpanded}
+                  >
+                    {/* Song Info (inside smoked dock for MP4; plain dock uses display:contents) */}
+                    <div className="player__fullscreen-info">
+                      <h3 className="player__fullscreen-title">
+                        {currentTrack.name || "Unknown Track"}
+                      </h3>
+                      <div className="player__fullscreen-artist-wrapper">
+                        <div
+                          className={`player__fullscreen-artist-inner ${shouldScrollFullscreenArtist ? "player__fullscreen-artist--scroll" : ""}`}
+                          style={
+                            shouldScrollFullscreenArtist
+                              ? {
+                                  "--scroll-duration": `${fullscreenArtistDuration}s`,
+                                }
+                              : {}
+                          }
                         >
-                          {currentTrack.artist || "Unknown Artist"}
-                        </p>
-                        {shouldScrollFullscreenArtist && (
-                          <p className="player__fullscreen-artist player__fullscreen-artist--duplicate">
+                          <p
+                            ref={fullscreenArtistRef}
+                            className="player__fullscreen-artist"
+                          >
                             {currentTrack.artist || "Unknown Artist"}
                           </p>
-                        )}
+                          {shouldScrollFullscreenArtist && (
+                            <p className="player__fullscreen-artist player__fullscreen-artist--duplicate">
+                              {currentTrack.artist || "Unknown Artist"}
+                            </p>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Progress Bar */}
-                  <div className="player__fullscreen-progress">
-                    <span className="player__time">
-                      {formatTime(currentTime)}
-                    </span>
-                    <div
-                      className="player__progress-bar"
-                      ref={progressBarRef}
-                      onClick={handleProgressClick}
-                      onMouseDown={handleProgressStart}
-                      onTouchStart={handleProgressStart}
-                      style={{ touchAction: "none" }}
-                    >
+                    {/* Progress Bar */}
+                    <div className="player__fullscreen-progress">
+                      <span className="player__time">
+                        {formatTime(currentTime)}
+                      </span>
                       <div
-                        className="player__progress-fill"
-                        style={{ width: `${progressPercentage}%` }}
-                      />
-                      <div
-                        className="player__progress-handle"
-                        style={{ left: `${progressPercentage}%` }}
-                      />
+                        className="player__progress-bar"
+                        ref={progressBarRef}
+                        onClick={handleProgressClick}
+                        onMouseDown={handleProgressStart}
+                        onTouchStart={handleProgressStart}
+                        style={{ touchAction: "none" }}
+                      >
+                        <div
+                          className="player__progress-fill"
+                          style={{ width: `${progressPercentage}%` }}
+                        />
+                        <div
+                          className="player__progress-handle"
+                          style={{ left: `${progressPercentage}%` }}
+                        />
+                      </div>
+                      <span className="player__time">
+                        -{formatTime(duration - currentTime)}
+                      </span>
                     </div>
-                    <span className="player__time">
-                      -{formatTime(duration - currentTime)}
-                    </span>
-                  </div>
 
-                  {/* Playback Controls */}
-                  <div className="player__fullscreen-controls">
-                    <button
-                      className="player__control-btn player__control-btn--fullscreen"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playPreviousTrack();
-                      }}
-                      aria-label="Previous track"
-                    >
-                      <PreviousIcon />
-                    </button>
-                    <button
-                      className="player__control-btn player__control-btn--play player__control-btn--fullscreen-play"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        hasUserInteractedRef.current = true;
-                        togglePlayPause();
-                      }}
-                      disabled={isLoading}
-                      aria-label={
-                        isLoading ? "Loading" : isPlaying ? "Pause" : "Play"
-                      }
-                    >
-                      {isLoading ? (
-                        <SpinnerIcon />
-                      ) : isPlaying ? (
-                        <PauseIcon />
-                      ) : (
-                        <PlayIcon />
-                      )}
-                    </button>
-                    <button
-                      className="player__control-btn player__control-btn--fullscreen"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playNextTrack();
-                      }}
-                      aria-label="Next track"
-                    >
-                      <NextIcon />
-                    </button>
-                  </div>
-
-                  {/* Rotate + speed (MP4 fullscreen) */}
-                  <div className="player__fullscreen-extra-controls">
-                    {isVideoTrack && (
+                    {/* Playback Controls */}
+                    <div className="player__fullscreen-controls">
                       <button
-                        type="button"
-                        className={`player__fullscreen-rotate-toggle ${fullscreenVideoRotated90 ? "player__fullscreen-rotate-toggle--active" : ""}`}
+                        className="player__control-btn player__control-btn--fullscreen"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setFullscreenVideoRotated90((v) => !v);
+                          playPreviousTrack();
                         }}
-                        aria-pressed={fullscreenVideoRotated90}
+                        aria-label="Previous track"
+                      >
+                        <PreviousIcon />
+                      </button>
+                      <button
+                        className="player__control-btn player__control-btn--play player__control-btn--fullscreen-play"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          hasUserInteractedRef.current = true;
+                          togglePlayPause();
+                        }}
+                        disabled={isLoading}
                         aria-label={
-                          fullscreenVideoRotated90
-                            ? "Reset video orientation"
-                            : "Rotate video 90 degrees for full screen"
+                          isLoading ? "Loading" : isPlaying ? "Pause" : "Play"
                         }
                       >
-                        <VideoRotate90Icon />
-                        <span className="player__fullscreen-rotate-toggle__label">
-                          {fullscreenVideoRotated90 ? "Reset" : "Rotate"}
-                        </span>
+                        {isLoading ? (
+                          <SpinnerIcon />
+                        ) : isPlaying ? (
+                          <PauseIcon />
+                        ) : (
+                          <PlayIcon />
+                        )}
                       </button>
-                    )}
-                    <div className="player__fullscreen-speed">
                       <button
-                        className="player__speed-btn"
+                        className="player__control-btn player__control-btn--fullscreen"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setShowSpeedMenu(!showSpeedMenu);
+                          playNextTrack();
                         }}
+                        aria-label="Next track"
                       >
-                        {playbackSpeed}x
+                        <NextIcon />
                       </button>
-                      {showSpeedMenu && (
-                        <div
-                          className="player__speed-menu"
-                          onClick={(e) => e.stopPropagation()}
+                    </div>
+
+                    <div className="player__fullscreen-extra-controls">
+                      <div className="player__fullscreen-speed">
+                        <button
+                          className="player__speed-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setShowSpeedMenu(!showSpeedMenu);
+                          }}
                         >
-                          {speedOptions.map((speed) => (
-                            <button
-                              key={speed}
-                              className={`player__speed-option ${playbackSpeed === speed ? "player__speed-option--active" : ""}`}
-                              onClick={() => handleSpeedChange(speed)}
-                            >
-                              {speed}x
-                            </button>
-                          ))}
-                        </div>
-                      )}
+                          {playbackSpeed}x
+                        </button>
+                        {showSpeedMenu && (
+                          <div
+                            className="player__speed-menu"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {speedOptions.map((speed) => (
+                              <button
+                                key={speed}
+                                className={`player__speed-option ${playbackSpeed === speed ? "player__speed-option--active" : ""}`}
+                                onClick={() => handleSpeedChange(speed)}
+                              >
+                                {speed}x
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -2819,9 +2848,6 @@ const Footer = () => {
                 : "",
               !isFullScreen && desktopVideoModalOpen
                 ? "player__track-video--desktop-modal"
-                : "",
-              isFullScreen && fullscreenVideoRotated90
-                ? "player__track-video--rotated-90"
                 : "",
             ]
               .filter(Boolean)

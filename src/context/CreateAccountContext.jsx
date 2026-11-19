@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState } from "react";
 import CreateAccountModal from "../components/CreateAccountModal";
-import NativeBridgeHandler from "../components/NativeBridgeHandler";
 
 const STORAGE_KEY = "beatify_logged_in";
 const STORAGE_USER_NAME = "beatify_user_name";
@@ -93,9 +92,11 @@ export function CreateAccountProvider({ children }) {
       <CreateAccountModal
         isOpen={isOpen}
         onClose={closeCreateAccount}
-        onAccountCreated={login}
+        onAccountCreated={(account) => {
+          login(account);
+          closeCreateAccount();
+        }}
       />
-      <NativeBridgeHandler />
     </CreateAccountContext.Provider>
   );
 }

@@ -3,6 +3,10 @@
  * Balances familiar (artist/genre) with discovery (new songs) and era preference.
  */
 
+const MAX_GENRE_BOOST = 25;
+const DIVERSE_TRACK_COUNT = 10;
+const MAX_TRACKS_PER_ARTIST = 2;
+
 const ARTIST_SPLIT_REGEX = /\s*[,&|]\s*|\s+and\s+|\s+feat\.?\s+|\s+ft\.?\s+|\s+x\s+/i;
 
 const getYearFromReleaseDate = (releaseDate) => {
@@ -73,7 +77,6 @@ export const getTrackRelevanceScore = (
   uuidToEra = new Map(),
 ) => {
   let score = 0;
-  const trackArtist = track.artist || "";
   const trackGenre = (track.genre || "").trim().toLowerCase();
   const trackId = track.uuid || track.id;
 
@@ -86,7 +89,7 @@ export const getTrackRelevanceScore = (
     else score -= 40;                         // 41–50: light
   }
 
-  // Discovery: prefer NEW songs user hasn't listened to (+40)
+  // Discovery: boost songs outside the recent history (+40)
   const isNew = trackId && !listenedUuids.has(trackId);
   if (isNew) score += 40;
 
@@ -115,15 +118,15 @@ export const getTrackRelevanceScore = (
     }
   });
 
-  // Same genre as any last listened track = +5
-  lastSongs.forEach((s) => {
-    const genre = uuidToGenre.get(s.uuid);
-    if (genre && trackGenre && genre.toLowerCase() === trackGenre) {
-      score += 5;
-    }
-  });
+  // Repeated genre matches build affinity up to the cap.
+  let genreBoost = 0;
+  for (const song of lastSongs) {
+    const genre = uuidToGenre.get(song.uuid)?.trim().toLowerCase();
+    if (genre && genre === trackGenre) genreBoost += 5;
+    if (genreBoost >= MAX_GENRE_BOOST) break;
+  }
 
-  return score;
+  return score + genreBoost;
 };
 
 /**
@@ -134,7 +137,8 @@ export const sortTracksByRelevance = (
   tracks,
   topArtists = [],
   lastSongs = [],
-  musicList = [],
+  musicList = tracks,
+  { diversify = true } = {},
 ) => {
   if (!tracks.length || (!topArtists.length && !lastSongs.length)) {
     return [...tracks];
@@ -159,26 +163,41 @@ export const sortTracksByRelevance = (
     if (era) preferredEras.add(era);
   });
 
-  return [...tracks].sort((a, b) => {
-    const scoreA = getTrackRelevanceScore(
-      a,
-      topArtists,
-      lastSongs,
-      uuidToGenre,
-      listenedUuids,
-      preferredEras,
-      uuidToEra,
-    );
-    const scoreB = getTrackRelevanceScore(
-      b,
-      topArtists,
-      lastSongs,
-      uuidToGenre,
-      listenedUuids,
-      preferredEras,
-      uuidToEra,
-    );
-    if (scoreB !== scoreA) return scoreB - scoreA;
-    return 0;
-  });
+  const ranked = tracks
+    .map((track) => ({
+      track,
+      score: getTrackRelevanceScore(
+        track,
+        topArtists,
+        lastSongs,
+        uuidToGenre,
+        listenedUuids,
+        preferredEras,
+        uuidToEra,
+      ),
+    }))
+    .sort((a, b) => b.score - a.score)
+    .map(({ track }) => track);
+
+  if (!diversify) return ranked;
+
+  const artistCounts = new Map();
+  const firstTracks = [];
+  const remainingTracks = [];
+  for (const track of ranked) {
+    const [primaryArtist] = getArtistNames(track.artist);
+    const count = artistCounts.get(primaryArtist) || 0;
+    if (
+      firstTracks.length >= DIVERSE_TRACK_COUNT ||
+      (primaryArtist && count >= MAX_TRACKS_PER_ARTIST)
+    ) {
+      remainingTracks.push(track);
+      continue;
+    }
+
+    firstTracks.push(track);
+    if (primaryArtist) artistCounts.set(primaryArtist, count + 1);
+  }
+
+  return [...firstTracks, ...remainingTracks];
 };

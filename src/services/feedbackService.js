@@ -13,7 +13,7 @@ import { db } from "../firebase/config";
 const FEEDBACK_COLLECTION = "feedback";
 
 /**
- * Submit feedback (for logged-in users - no OTP)
+ * Submit feedback
  * @param {Object} params - { userName, email, contactNumber?, message }
  * @returns {Promise<string>} Document ID
  */
@@ -27,12 +27,6 @@ export async function submitFeedback(params) {
   });
   return docRef.id;
 }
-
-/**
- * Create and send OTP for feedback (for non-logged-in users)
- * Reuses song request OTP flow
- */
-export { createAndSendOtp, verifyOtp } from "./songRequestService";
 
 /**
  * Fetch all feedback from Firebase (for admin)

@@ -1,11 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { toast } from "react-toastify";
 import "./RequestSongModal.css";
-import {
-  createAndSendOtp,
-  verifyOtp,
-  submitSongRequest,
-} from "../services/songRequestService";
+import { submitSongRequest } from "../services/songRequestService";
+import CreateAccountModal from "./CreateAccountModal";
 import { useCreateAccount } from "../context/CreateAccountContext";
 
 const CloseIcon = () => (
@@ -75,37 +72,20 @@ const validateEmail = (value) => {
   return null;
 };
 
-const OTP_LENGTH = 6;
-
 const RequestSongModal = ({ isOpen, onClose, onSubmit }) => {
   const {
     isLoggedIn,
+    login,
     userName: authUserName,
     userEmail: authUserEmail,
   } = useCreateAccount();
 
   const [songRows, setSongRows] = useState([{ songName: "", album: "" }]);
   const [formData, setFormData] = useState({
-    userName: "",
     contactNumber: "",
-    email: "",
   });
-  const [otp, setOtp] = useState(Array(OTP_LENGTH).fill(""));
-  const [step, setStep] = useState("form"); // "form" | "otp"
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const otpInputRefs = React.useRef([]);
-
-  // Auto-populate when signed in and modal opens
-  useEffect(() => {
-    if (isOpen && isLoggedIn) {
-      setFormData((prev) => ({
-        ...prev,
-        userName: authUserName || prev.userName,
-        email: authUserEmail || prev.email,
-      }));
-    }
-  }, [isOpen, isLoggedIn, authUserName, authUserEmail]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -137,6 +117,7 @@ const RequestSongModal = ({ isOpen, onClose, onSubmit }) => {
 
   const handleSubmitForm = async (e) => {
     e.preventDefault();
+    if (!isLoggedIn) return;
     setError("");
 
     const validRows = getValidSongRows();
@@ -150,11 +131,11 @@ const RequestSongModal = ({ isOpen, onClose, onSubmit }) => {
       return;
     }
 
-    if (!formData.userName.trim()) {
+    if (!authUserName.trim()) {
       setError("Please enter your name.");
       return;
     }
-    const emailError = validateEmail(formData.email);
+    const emailError = validateEmail(authUserEmail);
     if (emailError) {
       setError(emailError);
       return;
@@ -165,32 +146,16 @@ const RequestSongModal = ({ isOpen, onClose, onSubmit }) => {
       return;
     }
 
-    if (isLoggedIn) {
-      // Signed in: submit directly without OTP
-      await submitAllRequests(validRows);
-    } else {
-      // Not signed in: send OTP first
-      setSubmitting(true);
-      try {
-        await createAndSendOtp(formData.email.trim(), formData.userName.trim());
-        setStep("otp");
-        setOtp(Array(OTP_LENGTH).fill(""));
-        setError("");
-      } catch (err) {
-        setError(err.message || "Failed to send OTP. Please try again later.");
-      } finally {
-        setSubmitting(false);
-      }
-    }
+    await submitAllRequests(validRows);
   };
 
   const submitAllRequests = async (rows) => {
     setSubmitting(true);
     try {
       const basePayload = {
-        userName: formData.userName.trim(),
+        userName: authUserName.trim(),
         contactNumber: (formData.contactNumber || "").trim() || null,
-        email: formData.email.trim(),
+        email: authUserEmail.trim(),
       };
       for (const row of rows) {
         if (row.songName.trim()) {
@@ -219,74 +184,8 @@ const RequestSongModal = ({ isOpen, onClose, onSubmit }) => {
   const resetForm = () => {
     setSongRows([{ songName: "", album: "" }]);
     setFormData({
-      userName: isLoggedIn ? authUserName || "" : "",
       contactNumber: "",
-      email: isLoggedIn ? authUserEmail || "" : "",
     });
-    setOtp(Array(OTP_LENGTH).fill(""));
-    setStep("form");
-    setError("");
-  };
-
-  const handleOtpChange = (index, value) => {
-    if (value.length > 1) {
-      const digits = value.replace(/\D/g, "").slice(0, OTP_LENGTH).split("");
-      const newOtp = [...otp];
-      digits.forEach((d, i) => {
-        if (index + i < OTP_LENGTH) newOtp[index + i] = d;
-      });
-      setOtp(newOtp);
-      const nextIdx = Math.min(index + digits.length, OTP_LENGTH - 1);
-      otpInputRefs.current[nextIdx]?.focus();
-      return;
-    }
-    const digit = value.replace(/\D/g, "").slice(-1);
-    const newOtp = [...otp];
-    newOtp[index] = digit;
-    setOtp(newOtp);
-    setError("");
-    if (digit && index < OTP_LENGTH - 1) {
-      otpInputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handleOtpKeyDown = (index, e) => {
-    if (e.key === "Backspace" && !otp[index] && index > 0) {
-      otpInputRefs.current[index - 1]?.focus();
-    }
-  };
-
-  const handleVerifyAndSubmit = async (e) => {
-    e.preventDefault();
-    setError("");
-
-    const otpDigits = otp.join("");
-    if (otpDigits.length !== 6) {
-      setError("Please enter the 6-digit OTP.");
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const isValid = await verifyOtp(formData.email.trim(), otpDigits);
-      if (!isValid) {
-        setError("Invalid or expired OTP. Please request a new one.");
-        setSubmitting(false);
-        return;
-      }
-
-      const validRows = getValidSongRows();
-      await submitAllRequests(validRows);
-    } catch (err) {
-      setError(err.message || "Failed to submit request. Please try again.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleBackToForm = () => {
-    setStep("form");
-    setOtp(Array(OTP_LENGTH).fill(""));
     setError("");
   };
 
@@ -298,6 +197,18 @@ const RequestSongModal = ({ isOpen, onClose, onSubmit }) => {
   };
 
   if (!isOpen) return null;
+
+  if (!isLoggedIn || !authUserEmail || !authUserName) {
+    return (
+      <CreateAccountModal
+        isOpen
+        title="Request a Song"
+        subtitle="Sign in with Google to request a song."
+        onClose={handleClose}
+        onAccountCreated={login}
+      />
+    );
+  }
 
   return (
     <>
@@ -313,195 +224,124 @@ const RequestSongModal = ({ isOpen, onClose, onSubmit }) => {
           <CloseIcon />
         </button>
         <div className="modal__content">
-          <h3 className="modal__title">
-            {step === "form" ? "Request a Song" : "Verify Your Email"}
-          </h3>
+          <h3 className="modal__title">Request a Song</h3>
           <p className="request-song-modal__subtitle">
-            {step === "form"
-              ? "Can't find a song? Let us know and we'll try to add it!"
-              : `We've sent a 6-digit OTP to ${formData.email}. Enter it below to submit your request.`}
+            Can't find a song? Let us know and we'll try to add it!
           </p>
-
-          {step === "form" ? (
-            <form onSubmit={handleSubmitForm} className="request-song-form">
-              <div className="request-song-form__table-wrapper">
-                <table className="request-song-table">
-                  <thead>
-                    <tr>
-                      <th>Song Name *</th>
-                      <th>Album</th>
-                      <th></th>
+          <form onSubmit={handleSubmitForm} className="request-song-form">
+            <div className="request-song-form__table-wrapper">
+              <table className="request-song-table">
+                <thead>
+                  <tr>
+                    <th>Song Name *</th>
+                    <th>Album</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {songRows.map((row, index) => (
+                    <tr key={index}>
+                      <td>
+                        <input
+                          type="text"
+                          value={row.songName}
+                          onChange={(e) =>
+                            handleSongRowChange(
+                              index,
+                              "songName",
+                              e.target.value,
+                            )
+                          }
+                          placeholder="Enter song name"
+                          disabled={submitting}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="text"
+                          value={row.album}
+                          onChange={(e) =>
+                            handleSongRowChange(
+                              index,
+                              "album",
+                              e.target.value,
+                            )
+                          }
+                          placeholder="Enter album"
+                          disabled={submitting}
+                        />
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="request-song-table__remove-btn"
+                          onClick={() => removeSongRow(index)}
+                          disabled={submitting || songRows.length <= 1}
+                          aria-label="Remove row"
+                        >
+                          <TrashIcon />
+                        </button>
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {songRows.map((row, index) => (
-                      <tr key={index}>
-                        <td>
-                          <input
-                            type="text"
-                            value={row.songName}
-                            onChange={(e) =>
-                              handleSongRowChange(
-                                index,
-                                "songName",
-                                e.target.value,
-                              )
-                            }
-                            placeholder="Enter song name"
-                            disabled={submitting}
-                          />
-                        </td>
-                        <td>
-                          <input
-                            type="text"
-                            value={row.album}
-                            onChange={(e) =>
-                              handleSongRowChange(
-                                index,
-                                "album",
-                                e.target.value,
-                              )
-                            }
-                            placeholder="Enter album"
-                            disabled={submitting}
-                          />
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="request-song-table__remove-btn"
-                            onClick={() => removeSongRow(index)}
-                            disabled={submitting || songRows.length <= 1}
-                            aria-label="Remove row"
-                          >
-                            <TrashIcon />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <button
-                  type="button"
-                  className="request-song-form__add-row"
-                  onClick={addSongRow}
-                  disabled={submitting}
-                >
-                  <PlusIcon /> Add another song
-                </button>
-              </div>
-
-              <div className="request-song-form-group">
-                <label htmlFor="userName">Your Name *</label>
-                <input
-                  type="text"
-                  id="userName"
-                  name="userName"
-                  value={formData.userName}
-                  onChange={handleChange}
-                  placeholder="Enter your name"
-                  disabled={submitting}
-                  readOnly={isLoggedIn}
-                  required
-                />
-              </div>
-              <div className="request-song-form-group">
-                <label htmlFor="email">Email *</label>
-                <input
-                  type="email"
-                  id="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  placeholder={
-                    isLoggedIn
-                      ? "Your email"
-                      : "Enter your email (OTP will be sent here)"
-                  }
-                  disabled={submitting}
-                  readOnly={isLoggedIn}
-                  required
-                />
-              </div>
-              <div className="request-song-form-group">
-                <label htmlFor="contactNumber">Contact Number (optional)</label>
-                <input
-                  type="tel"
-                  id="contactNumber"
-                  name="contactNumber"
-                  value={formData.contactNumber}
-                  onChange={handleChange}
-                  placeholder="Enter your contact number"
-                  disabled={submitting}
-                  inputMode="numeric"
-                />
-              </div>
-              {error && <p className="request-song-form-error">{error}</p>}
-              <div className="modal__actions request-song-modal__actions">
-                <button
-                  type="submit"
-                  className="modal__btn modal__btn--submit"
-                  disabled={submitting}
-                >
-                  {submitting
-                    ? isLoggedIn
-                      ? "Submitting..."
-                      : "Sending OTP..."
-                    : isLoggedIn
-                      ? "Submit Request"
-                      : "Send OTP"}
-                </button>
-              </div>
-            </form>
-          ) : (
-            <form
-              onSubmit={handleVerifyAndSubmit}
-              className="request-song-form"
-            >
-              <div className="request-song-form-group">
-                <label htmlFor="otp">Enter OTP *</label>
-                <div className="otp-input-wrapper">
-                  {otp.map((digit, index) => (
-                    <input
-                      key={index}
-                      ref={(el) => (otpInputRefs.current[index] = el)}
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={9}
-                      maxLength={1}
-                      value={digit}
-                      onChange={(e) => handleOtpChange(index, e.target.value)}
-                      onKeyDown={(e) => handleOtpKeyDown(index, e)}
-                      disabled={submitting}
-                      placeholder="_"
-                      className="otp-input-box"
-                      aria-label={`OTP digit ${index + 1}`}
-                      autoComplete={index === 0 ? "one-time-code" : "off"}
-                    />
                   ))}
-                </div>
-              </div>
-              {error && <p className="request-song-form-error">{error}</p>}
-              <div className="modal__actions request-song-modal__actions">
-                <button
-                  type="button"
-                  className="modal__btn modal__btn--secondary"
-                  onClick={handleBackToForm}
-                  disabled={submitting}
-                >
-                  Back
-                </button>
-                <button
-                  type="submit"
-                  className="modal__btn modal__btn--submit"
-                  disabled={submitting || otp.join("").length !== 6}
-                >
-                  {submitting ? "Verifying..." : "Verify & Submit"}
-                </button>
-              </div>
-            </form>
-          )}
+                </tbody>
+              </table>
+              <button
+                type="button"
+                className="request-song-form__add-row"
+                onClick={addSongRow}
+                disabled={submitting}
+              >
+                <PlusIcon /> Add another song
+              </button>
+            </div>
+
+            <div className="request-song-form-group">
+              <label htmlFor="userName">Your Name *</label>
+              <input
+                type="text"
+                id="userName"
+                name="userName"
+                value={authUserName}
+                readOnly
+                required
+              />
+            </div>
+            <div className="request-song-form-group">
+              <label htmlFor="email">Email *</label>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                value={authUserEmail}
+                readOnly
+                required
+              />
+            </div>
+            <div className="request-song-form-group">
+              <label htmlFor="contactNumber">Contact Number (optional)</label>
+              <input
+                type="tel"
+                id="contactNumber"
+                name="contactNumber"
+                value={formData.contactNumber}
+                onChange={handleChange}
+                placeholder="Enter your contact number"
+                disabled={submitting}
+                inputMode="numeric"
+              />
+            </div>
+            {error && <p className="request-song-form-error">{error}</p>}
+            <div className="modal__actions request-song-modal__actions">
+              <button
+                type="submit"
+                className="modal__btn modal__btn--submit"
+                disabled={submitting}
+              >
+                {submitting ? "Submitting..." : "Submit Request"}
+              </button>
+            </div>
+          </form>
         </div>
       </div>
     </>

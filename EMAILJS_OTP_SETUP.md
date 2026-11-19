@@ -1,4 +1,6 @@
-# EmailJS OTP Setup for Song Requests
+# Legacy EmailJS OTP Setup for Song Requests
+
+Beatify now uses Google sign-in for accounts, song requests, and feedback. These instructions apply to older versions that still use EmailJS.
 
 Song requests now require email verification via OTP. Follow these steps to configure EmailJS.
 

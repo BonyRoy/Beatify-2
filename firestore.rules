@@ -15,11 +15,6 @@ service cloud.firestore {
       allow update, delete: if true;
     }
 
-    // OTPs for song request validation
-    match /songRequestOtps/{document} {
-      allow read, write: if true;
-    }
-
     // Accounts collection (for Create Account flow)
     match /accounts/{document} {
       allow read: if true;

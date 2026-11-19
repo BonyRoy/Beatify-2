@@ -503,6 +503,7 @@ const Navbar = () => {
       newSearchParams.delete("favorites");
     } else {
       newSearchParams.set("favorites", "true");
+      newSearchParams.delete("album");
       newSearchParams.delete("playlist");
     }
     setSearchParams(newSearchParams);
@@ -516,6 +517,7 @@ const Navbar = () => {
     } else {
       // Select the new artist
       newSearchParams.set("artist", artistName);
+      newSearchParams.delete("album");
       // Remove favorites and playlist filters when selecting an artist
       newSearchParams.delete("favorites");
       newSearchParams.delete("playlist");

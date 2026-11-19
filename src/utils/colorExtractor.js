@@ -22,7 +22,7 @@ export function extractDominantColors(imageUrl, colorCount = 2) {
         const imageData = ctx.getImageData(0, 0, size, size);
         const pixels = imageData.data;
 
-        const colorBuckets = {};
+        const colorBuckets = new Map();
         const bucketSize = 32;
 
         for (let i = 0; i < pixels.length; i += 4) {
@@ -35,17 +35,30 @@ export function extractDominantColors(imageUrl, colorCount = 2) {
           const brightness = (r + g + b) / 3;
           if (brightness < 20 || brightness > 235) continue;
 
-          const key = `${Math.floor(r / bucketSize) * bucketSize},${Math.floor(g / bucketSize) * bucketSize},${Math.floor(b / bucketSize) * bucketSize}`;
-          colorBuckets[key] = (colorBuckets[key] || 0) + 1;
+          const key = [r, g, b].map((value) => Math.floor(value / bucketSize)).join(",");
+          const bucket = colorBuckets.get(key) || { r: 0, g: 0, b: 0, count: 0 };
+          bucket.r += r;
+          bucket.g += g;
+          bucket.b += b;
+          bucket.count += 1;
+          colorBuckets.set(key, bucket);
         }
 
-        const sorted = Object.entries(colorBuckets).sort(
-          (a, b) => b[1] - a[1]
-        );
-        const colors = sorted.slice(0, colorCount).map(([key]) => {
-          const [r, g, b] = key.split(",").map(Number);
-          return { r, g, b };
-        });
+        const sorted = [...colorBuckets.values()].sort((a, b) => b.count - a.count);
+        const colors = [];
+        const minimumSamples = Math.max(1, (sorted[0]?.count ?? 0) * 0.03);
+        const minimumDistanceSquared = 75 ** 2;
+        for (const { r, g, b, count } of sorted) {
+          if (colors.length >= colorCount || count < minimumSamples) break;
+
+          const color = { r: r / count, g: g / count, b: b / count };
+          const isDistinct = colors.every((other) =>
+            (other.r - color.r) ** 2 +
+            (other.g - color.g) ** 2 +
+            (other.b - color.b) ** 2 >= minimumDistanceSquared,
+          );
+          if (isDistinct) colors.push(color);
+        }
 
         if (colors.length === 0) {
           resolve(null);
@@ -64,7 +77,7 @@ export function extractDominantColors(imageUrl, colorCount = 2) {
 }
 
 /**
- * Convert RGB to hex and darken for use as background gradient (lighter = more visible)
+ * Darken RGB colors for use behind the player controls.
  */
 export function toDarkGradientColors(rgbColors) {
   if (!rgbColors?.length) return null;

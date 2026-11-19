@@ -345,6 +345,7 @@ const Playlist = ({ hasFavorites = false }) => {
       newSearchParams.delete("favorites");
     } else {
       newSearchParams.set("favorites", "true");
+      newSearchParams.delete("album");
       newSearchParams.delete("playlist");
     }
     if (isMobile) {
@@ -363,6 +364,7 @@ const Playlist = ({ hasFavorites = false }) => {
     } else {
       // Select the new playlist
       newSearchParams.set("playlist", playlistLabel);
+      newSearchParams.delete("album");
       // Remove artist and favorites filters when selecting a playlist
       newSearchParams.delete("artist");
       newSearchParams.delete("favorites");

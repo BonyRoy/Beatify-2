@@ -240,6 +240,7 @@ const Sidebar = ({
       newParams.delete("era");
     } else {
       newParams.set("era", era);
+      newParams.delete("album");
     }
     setSearchParams(newParams);
     onClose();
@@ -251,6 +252,7 @@ const Sidebar = ({
       newParams.delete("theme");
     } else {
       newParams.set("theme", theme);
+      newParams.delete("album");
     }
     setSearchParams(newParams);
     onClose();
@@ -272,6 +274,7 @@ const Sidebar = ({
       newParams.delete("favorites");
     } else {
       newParams.set("favorites", "true");
+      newParams.delete("album");
       newParams.delete("playlist");
     }
     setSearchParams(newParams);

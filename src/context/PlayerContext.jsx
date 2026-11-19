@@ -4,6 +4,7 @@ import React, {
   useState,
   useEffect,
   useRef,
+  useMemo,
   useCallback,
 } from "react";
 import { toast } from "react-toastify";
@@ -14,6 +15,7 @@ import {
   addGuestPlay,
   GUEST_PLAYS_MAX,
 } from "../utils/guestPlayLimit";
+import { sortTracksByRelevance } from "../utils/trackRelevanceUtils";
 
 const PlayerContext = createContext();
 const SESSION_PLAYED_KEY = "beatify_session_played";
@@ -28,8 +30,6 @@ const getSessionPlayedArray = () => {
     return [];
   }
 };
-
-const getSessionPlayedIds = () => new Set(getSessionPlayedArray());
 
 const addToSessionPlayed = (id) => {
   if (!id) return;
@@ -61,7 +61,7 @@ export const usePlayer = () => {
 };
 
 export const PlayerProvider = ({ children }) => {
-  const { recordArtistPlay, recordTrackPlay } = useListeningHistory();
+  const { getTopArtists, lastSongs } = useListeningHistory();
   const { isLoggedIn } = useCreateAccount();
 
   // Clear session-played list on app load/reload
@@ -89,6 +89,13 @@ export const PlayerProvider = ({ children }) => {
   /** When false (curated playlist from Home), next track never pulls from the full catalog. */
   const [allowCatalogRecommendations, setAllowCatalogRecommendations] =
     useState(true);
+
+  const rankedCatalog = useMemo(() => {
+    if (!isLoggedIn) return null;
+    const topArtists = getTopArtists(3);
+    if (!lastSongs.length && !topArtists.length) return null;
+    return sortTracksByRelevance(fullMusicList, topArtists, lastSongs);
+  }, [fullMusicList, getTopArtists, isLoggedIn, lastSongs]);
 
   /**
    * Audio `timeupdate` fires often; each `setCurrentTime` re-renders every `usePlayer()` consumer
@@ -121,16 +128,17 @@ export const PlayerProvider = ({ children }) => {
     [flushCurrentTime],
   );
 
-  const selectTrack = (track, tracksList = null) => {
-    // Same track already playing: don't reload, don't update, don't count
+  const selectTrack = (
+    track,
+    tracksList = null,
+    { allowCatalog = true } = {},
+  ) => {
     const currentId = currentTrack?.uuid || currentTrack?.id;
     const trackId = track?.uuid || track?.id;
-    if (track && currentId && trackId && currentId === trackId) {
-      return;
-    }
+    const isCurrentTrack = track && currentId && currentId === trackId;
 
     // Guest limit: 4 songs per day for non-logged-in users
-    if (!isLoggedIn && track) {
+    if (!isLoggedIn && track && !isCurrentTrack) {
       const { canPlay, renewed } = checkGuestCanPlay();
       if (renewed) {
         toast.info(
@@ -145,21 +153,22 @@ export const PlayerProvider = ({ children }) => {
       }
     }
 
-    setCurrentTrack(track);
-    flushCurrentTime(0);
-    setIsPlaying(true);
-    // Count immediately on click (before audio loads)
-    if (track) {
-      if (track.artist) recordArtistPlay(track.artist);
-      recordTrackPlay(track);
-      const tid = track.uuid ?? track.id;
-      if (tid) addToSessionPlayed(String(tid));
-      if (!isLoggedIn && tid) addGuestPlay(String(tid));
-      // Play count is incremented in Footer after 30 sec of playback
-    }
     // Update playlist if tracksList is provided
     if (tracksList && Array.isArray(tracksList)) {
       setPlaylist(tracksList);
+      setAllowCatalogRecommendations(allowCatalog);
+    }
+
+    if (isCurrentTrack) return;
+
+    setCurrentTrack(track);
+    flushCurrentTime(0);
+    setIsPlaying(true);
+    // Track starts immediately for session repeat avoidance and the guest limit.
+    if (track) {
+      const tid = track.uuid ?? track.id;
+      if (tid) addToSessionPlayed(String(tid));
+      if (!isLoggedIn && tid) addGuestPlay(String(tid));
     }
   };
 
@@ -179,6 +188,7 @@ export const PlayerProvider = ({ children }) => {
     };
 
     const currentIndex = getCurrentTrackIndex();
+    const catalog = rankedCatalog || fullMusicList;
     let candidates;
     if (currentIndex >= 0 && playlist.length > 0) {
       const afterCurrent = playlist.slice(currentIndex + 1);
@@ -186,12 +196,12 @@ export const PlayerProvider = ({ children }) => {
     } else if (!allowCatalogRecommendations && playlist.length > 0) {
       candidates = playlist;
     } else {
-      candidates = fullMusicList.length > 0 ? fullMusicList : playlist;
+      candidates = catalog.length > 0 ? catalog : playlist;
     }
     if (candidates.length === 0) return;
 
     // Only pick tracks NOT in beatify_session_played
-    let notPlayed = candidates.filter((t) => !isInSessionPlayed(t));
+    const notPlayed = candidates.filter((t) => !isInSessionPlayed(t));
     let nextTrack;
     if (notPlayed.length > 0) {
       nextTrack = notPlayed[0];
@@ -199,11 +209,13 @@ export const PlayerProvider = ({ children }) => {
       // Curated playlist: loop within the list only (no catalog recommendations)
       nextTrack = playlist[0];
     } else {
-      // Recommendations exhausted: randomly pick from full catalog, excluding session played
-      const pool = fullMusicList.length > 0 ? fullMusicList : candidates;
+      // Continue with the best available catalog match when there is listening history.
+      const pool = catalog.length > 0 ? catalog : candidates;
       const notInSession = pool.filter((t) => !isInSessionPlayed(t));
       if (notInSession.length > 0) {
-        nextTrack = notInSession[Math.floor(Math.random() * notInSession.length)];
+        nextTrack = rankedCatalog
+          ? notInSession[0]
+          : notInSession[Math.floor(Math.random() * notInSession.length)];
       } else {
         // Entire catalog in session: pick oldest from session
         for (const oldId of sessionArr) {
@@ -272,10 +284,7 @@ export const PlayerProvider = ({ children }) => {
         setPlaying,
         playNextTrack,
         playPreviousTrack,
-        setPlaylist,
         setFullMusicList,
-        allowCatalogRecommendations,
-        setAllowCatalogRecommendations,
       }}
     >
       {children}

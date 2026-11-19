@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { getEraFromReleaseDate } from "../utils/trackRelevanceUtils";
 
 const STORAGE_KEY = "artistPlayCounts";
@@ -107,20 +107,18 @@ export const ListeningHistoryProvider = ({ children }) => {
     saveLastSongsToStorage(lastSongs);
   }, [lastSongs]);
 
-  const recordArtistPlay = (artistName) => {
-    const names = splitArtistString(artistName);
-    if (names.length === 0) return;
-    setArtistCounts((prev) => {
-      const next = { ...prev };
-      for (const name of names) {
-        next[name] = (next[name] || 0) + 1;
-      }
-      return next;
-    });
-  };
-
-  const recordTrackPlay = (track) => {
+  const recordTrackPlay = useCallback((track) => {
     if (!track?.uuid && !track?.id) return;
+    const names = splitArtistString(track.artist);
+    if (names.length > 0) {
+      setArtistCounts((prev) => {
+        const next = { ...prev };
+        for (const name of names) {
+          next[name] = (next[name] || 0) + 1;
+        }
+        return next;
+      });
+    }
     const uuid = track.uuid || track.id;
     const era = getEraFromReleaseDate(track.releaseDate);
     if (era) {
@@ -141,14 +139,14 @@ export const ListeningHistoryProvider = ({ children }) => {
       const next = [entry, ...filtered].slice(0, MAX_LAST_SONGS);
       return next;
     });
-  };
+  }, []);
 
-  const getTopArtists = (limit = 3) => {
+  const getTopArtists = useCallback((limit = 3) => {
     return Object.entries(artistCounts)
       .sort(([, a], [, b]) => b - a)
       .slice(0, limit)
       .map(([name, count]) => ({ name, count }));
-  };
+  }, [artistCounts]);
 
   const getTopEras = (limit = 3) => {
     return Object.entries(eraCounts)
@@ -162,7 +160,6 @@ export const ListeningHistoryProvider = ({ children }) => {
   return (
     <ListeningHistoryContext.Provider
       value={{
-        recordArtistPlay,
         recordTrackPlay,
         getTopArtists,
         getTopEras,

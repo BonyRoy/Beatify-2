@@ -1026,3 +1026,68 @@ body:has(.footer--player)
     height: 24px;
   }
 }
+
+.home__albums-icon {
+  flex-shrink: 0;
+  color: #3b82f6;
+}
+
+.home__album-strip {
+  gap: 0.9rem;
+}
+
+.home__album-label {
+  display: flex;
+  flex: 0 0 5.5rem;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.15rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.home__album-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 4.75rem;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid var(--nav-border, #333);
+  border-radius: 50%;
+  background: var(--track-bg, #252525);
+  color: var(--text-muted);
+}
+
+.home__album-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.home__album-name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.home__album-label:hover .home__album-art,
+.home__album-label[aria-pressed="true"] .home__album-art {
+  border-color: #3b82f6;
+}
+
+.home__album-label:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}

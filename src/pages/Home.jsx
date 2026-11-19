@@ -17,6 +17,7 @@ import Playlist from "../components/Playlist";
 import Artists, { trackMatchesSelectedArtist } from "../components/Artists";
 import MobileTopTracksSection from "../components/MobileTopTracksSection";
 import TopListenedArtistsPodium from "../components/TopListenedArtistsPodium";
+import { Disc3 } from "lucide-react";
 import EraScrollSection from "../components/EraScrollSection";
 import { fetchMusicList } from "../services/musicService";
 import { usePlayer } from "../context/PlayerContext";
@@ -31,7 +32,68 @@ import { THEME_OPTIONS } from "../utils/themeOptions";
 import { MOODS_IMAGES } from "../utils/moodsImages";
 import { getTrackFormatTag } from "../utils/trackMediaKind";
 import { allArtists } from "../data/topArtists";
+import albumArtwork from "../data/albumArtwork.json";
 import "./Home.css";
+
+const MIN_ALBUM_TRACKS = 5;
+const FEATURED_ALBUM_KEYS = new Set([
+  "aashiqui 2",
+  "agneepath",
+  "ajab prem ki ghazab kahani",
+  "bajrangi bhaijaan",
+  "chhichhore",
+  "desi boyz",
+  "ek villain",
+  "fighter",
+  "gangster",
+  "heropanti",
+  "i hate luv storys",
+  "jab we met",
+  "jannat 2",
+  "jawan",
+  "kabir singh",
+  "murder 2",
+  "om shanti om",
+  "partner",
+  "pk",
+  "raaz",
+  "rab ne bana di jodi",
+  "ready",
+  "stree",
+  "ta ra rum pum",
+  "tamasha",
+  "tees maar khan",
+  "tum mile",
+  "wanted",
+  "yeh jawaani hai deewani",
+]);
+const EXCLUDED_ALBUM_KEYS = new Set(["rakshak", "single", "the hunting party"]);
+
+const albumKey = (name) =>
+  (name || "").trim().replace(/\s+/g, " ").toLowerCase();
+
+const getBrowseAlbums = (tracks) => {
+  const albums = new Map();
+  for (const track of tracks) {
+    const key = albumKey(track.album);
+    if (!key || EXCLUDED_ALBUM_KEYS.has(key)) continue;
+
+    const artwork = track.coverUrl || track.artworkUrl || track.albumArtUrl;
+    const album = albums.get(key);
+    if (album) {
+      album.count += 1;
+      album.artwork ||= artwork;
+    } else {
+      albums.set(key, { key, name: track.album.trim(), count: 1, artwork });
+    }
+  }
+
+  return [...albums.values()]
+    .filter(({ key, count }) =>
+      count >= MIN_ALBUM_TRACKS || FEATURED_ALBUM_KEYS.has(key),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+};
 
 const DownloadIcon = ({ filled }) => (
   <svg
@@ -446,6 +508,7 @@ const Home = () => {
   const mobileView = view === "home" ? "playlist" : view;
   const showFavorites = searchParams.get("favorites") === "true";
   const selectedArtist = searchParams.get("artist");
+  const selectedAlbum = albumKey(searchParams.get("album"));
   const selectedPlaylist = searchParams.get("playlist");
   const selectedEra = searchParams.get("era") || "";
   const selectedTheme = searchParams.get("theme") || "";
@@ -453,16 +516,13 @@ const Home = () => {
   const {
     selectTrack,
     currentTrack,
-    setPlaylist,
     setFullMusicList,
-    setAllowCatalogRecommendations,
     isPlaying,
   } = usePlayer();
   const { openRequestSong } = useRequestSong();
   const { openFeedback } = useFeedback();
   const { isLoggedIn } = useCreateAccount();
-  const { getTopArtists, getLastSongs, lastSongs, artistCounts } =
-    useListeningHistory();
+  const { getTopArtists, lastSongs } = useListeningHistory();
   const { counts: playCounts } = useTrackPlayCounts();
   const { fetchAlbumArt } = useAlbumArt();
   const { playlistTrackIds } = usePlaylist();
@@ -655,6 +715,7 @@ const Home = () => {
     searchQuery,
     showFavorites,
     selectedArtist,
+    selectedAlbum,
     selectedPlaylist,
     selectedEra,
     latestUploadsFirst,
@@ -688,6 +749,11 @@ const Home = () => {
       }),
     );
   }, [musicList]);
+
+  const browseAlbums = useMemo(() => getBrowseAlbums(musicList), [musicList]);
+  const selectedAlbumName = browseAlbums.find(
+    ({ key }) => key === selectedAlbum,
+  )?.name;
 
   // Filter music list based on search, favorites filter, artist selection, or playlist selection
   const filteredMusicList = useMemo(() => {
@@ -762,6 +828,10 @@ const Home = () => {
       });
     }
 
+    if (selectedAlbum) {
+      filtered = filtered.filter((track) => albumKey(track.album) === selectedAlbum);
+    }
+
     // Finally apply search filter if present (fuzzy match, ~75% similarity)
     if (searchQuery) {
       filtered = filtered.filter((track) =>
@@ -781,6 +851,7 @@ const Home = () => {
     searchQuery,
     showFavorites,
     selectedArtist,
+    selectedAlbum,
     selectedPlaylist,
     selectedEra,
     selectedTheme,
@@ -797,13 +868,12 @@ const Home = () => {
       );
     }
     if (!isLoggedIn) return filteredMusicList;
-    const topArtists = getTopArtists(3);
-    const recentSongs = getLastSongs();
     return sortTracksByRelevance(
       filteredMusicList,
-      topArtists,
-      recentSongs,
+      getTopArtists(3),
+      lastSongs,
       musicList,
+      { diversify: !selectedPlaylist },
     );
   }, [
     latestUploadsFirst,
@@ -811,6 +881,8 @@ const Home = () => {
     isLoggedIn,
     filteredMusicList,
     musicList,
+    getTopArtists,
+    lastSongs,
   ]);
 
   /** Weekly Top 10 for phone playlist column (grid below playlist strip) */
@@ -835,32 +907,25 @@ const Home = () => {
     [selectTrack, top10TracksForMobile],
   );
 
-  const handleTrackClick = (track) => {
-    selectTrack(track, sortedMusicList);
-  };
+  const handleTrackClick = useCallback(
+    (track) => {
+      selectTrack(track, sortedMusicList, {
+        allowCatalog: !selectedPlaylist && !selectedAlbum,
+      });
+    },
+    [selectTrack, sortedMusicList, selectedPlaylist, selectedAlbum],
+  );
 
   // Listen for playArtist event from artist card play button
   useEffect(() => {
     const handlePlayArtist = () => {
       if (sortedMusicList.length > 0) {
-        selectTrack(sortedMusicList[0], sortedMusicList);
+        handleTrackClick(sortedMusicList[0]);
       }
     };
     window.addEventListener("playArtist", handlePlayArtist);
     return () => window.removeEventListener("playArtist", handlePlayArtist);
-  }, [sortedMusicList, selectTrack]);
-
-  // Curated playlist URL: do not continue into random catalog tracks after the queue
-  useEffect(() => {
-    setAllowCatalogRecommendations(!selectedPlaylist);
-  }, [selectedPlaylist, setAllowCatalogRecommendations]);
-
-  // Update playlist when filtered list changes (use sorted for logged-in)
-  useEffect(() => {
-    if (sortedMusicList.length > 0) {
-      setPlaylist(sortedMusicList);
-    }
-  }, [sortedMusicList, setPlaylist]);
+  }, [sortedMusicList, handleTrackClick]);
 
   const handleCloseModal = () => {
     setIsDownloadModalOpen(false);
@@ -932,6 +997,11 @@ const Home = () => {
     setSearchParams(newSearchParams);
   };
 
+  const handleAlbumClick = (name) => {
+    const params = new URLSearchParams({ view: "track", album: name });
+    setSearchParams(params);
+  };
+
   const handleArtistClick = useCallback(
     (artistName) => {
       const newSearchParams = new URLSearchParams(searchParams);
@@ -939,6 +1009,7 @@ const Home = () => {
         newSearchParams.delete("artist");
       } else {
         newSearchParams.set("artist", artistName);
+        newSearchParams.delete("album");
         newSearchParams.delete("favorites");
         newSearchParams.delete("playlist");
         if (isMobile && view === "playlist") {
@@ -963,6 +1034,7 @@ const Home = () => {
         newSearchParams.delete("era");
       } else {
         newSearchParams.set("era", era);
+        newSearchParams.delete("album");
         newSearchParams.delete("playlist");
         newSearchParams.delete("favorites");
         if (isMobile && view === "playlist") {
@@ -980,6 +1052,7 @@ const Home = () => {
       newSearchParams.delete("theme");
     } else {
       newSearchParams.set("theme", theme);
+      newSearchParams.delete("album");
       newSearchParams.delete("playlist");
       newSearchParams.delete("favorites");
     }
@@ -1031,15 +1104,17 @@ const Home = () => {
               <h3 className="home__sidebar-title home__sidebar-title--tracks">
                 <MusicIconGradient />
                 <span className="home__tracks-heading-text">
-                  {selectedPlaylist
-                    ? selectedPlaylist === "Top 10 of the Week"
-                      ? "Top 10 Songs of the Week on Beatify"
-                      : `Tracks for "${selectedPlaylist}" playlist`
-                    : selectedEra
-                      ? `Tracks from ${selectedEra}`
-                      : selectedTheme
-                        ? `Tracks with theme: ${selectedTheme}`
-                        : "Tracks"}
+                  {selectedAlbum
+                    ? selectedAlbumName || searchParams.get("album")
+                    : selectedPlaylist
+                      ? selectedPlaylist === "Top 10 of the Week"
+                        ? "Top 10 Songs of the Week on Beatify"
+                        : `Tracks for "${selectedPlaylist}" playlist`
+                      : selectedEra
+                        ? `Tracks from ${selectedEra}`
+                        : selectedTheme
+                          ? `Tracks with theme: ${selectedTheme}`
+                          : "Tracks"}
                 </span>
                 <span className="home__tracks-heading-actions">
                   {isLoggedIn && !selectedPlaylist && (
@@ -1057,12 +1132,14 @@ const Home = () => {
                       Latest uploads
                     </button>
                   )}
-                  {(selectedPlaylist || selectedEra || selectedTheme) && (
+                  {(selectedAlbum || selectedPlaylist || selectedEra || selectedTheme) && (
                     <button
                       type="button"
                       className="home__clear-filter-btn"
                       onClick={() => {
                         const p = new URLSearchParams(searchParams);
+                        if (p.has("album") && isMobile) p.set("view", "playlist");
+                        p.delete("album");
                         p.delete("playlist");
                         p.delete("era");
                         p.delete("theme");
@@ -1182,6 +1259,53 @@ const Home = () => {
                 searchQuery={searchQuery}
                 onArtistClick={handleArtistClick}
               />
+              {browseAlbums.length > 0 && (
+                <section className="era-scroll" aria-label="Browse albums">
+                  <div className="era-scroll__header">
+                    <h4 className="era-scroll__title">
+                      <Disc3 className="home__albums-icon" size={20} aria-hidden="true" />
+                      Albums
+                    </h4>
+                  </div>
+                  <div className="era-scroll__strip-wrap">
+                    <div className="era-scroll__strip home__album-strip">
+                      {browseAlbums.map(({ key, name, artwork }) => {
+                        const filename = Object.hasOwn(albumArtwork, key)
+                          ? albumArtwork[key]
+                          : null;
+                        const cover = filename ? `/album-art/${filename}` : artwork;
+
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            className="home__album-label"
+                            aria-pressed={key === selectedAlbum}
+                            onClick={() => handleAlbumClick(name)}
+                          >
+                            <span className="home__album-art" aria-hidden="true">
+                              <Disc3 size={32} />
+                              {cover && (
+                                <img
+                                  key={cover}
+                                  src={cover}
+                                  alt=""
+                                  loading="lazy"
+                                  decoding="async"
+                                  onError={({ currentTarget }) => {
+                                    currentTarget.hidden = true;
+                                  }}
+                                />
+                              )}
+                            </span>
+                            <span className="home__album-name">{name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
+              )}
               <TopListenedArtistsPodium
                 selectedArtist={selectedArtist}
                 onArtistClick={handleArtistClick}
@@ -1212,6 +1336,7 @@ const Home = () => {
                       const p = new URLSearchParams(searchParams);
                       if (selectedEra === era) p.delete("era");
                       else p.set("era", era);
+                      p.delete("album");
                       p.set("view", "track");
                       setSearchParams(p);
                     }}
@@ -1237,6 +1362,7 @@ const Home = () => {
                       const p = new URLSearchParams(searchParams);
                       if (selectedTheme === theme) p.delete("theme");
                       else p.set("theme", theme);
+                      p.delete("album");
                       p.set("view", "track");
                       setSearchParams(p);
                     }}

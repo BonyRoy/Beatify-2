@@ -66,18 +66,3 @@
   gap: 0.75rem;
   margin-top: 0.5rem;
 }
-
-.feedback-modal .otp-input-wrapper {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: center;
-  margin-top: 0.5rem;
-}
-
-.feedback-modal .otp-input-box {
-  width: 2.5rem;
-  height: 2.5rem;
-  text-align: center;
-  font-size: 1.1rem;
-  padding: 0;
-}
