@@ -5,68 +5,37 @@
 }
 
 .app__content {
-  /*
-   * Fill the real screen including iPhone home-indicator zone.
-   * Never set height in px/JS — that stops short of safe-area and leaves
-   * a --bg strip under the library on iOS.
-   */
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  width: auto;
-  height: auto;
+  height: 100vh;
+  height: 100dvh;
   /* Set by useAppContentOffset from measured fixed navbar + artists/playlist/moods */
   padding-top: var(
     --app-content-offset,
     var(--navbar-stack-height, 73px)
   );
-  padding-bottom: 0;
-  overflow: hidden;
+  /* Matches .footer--empty height when no track is playing */
+  padding-bottom: 56px;
+  width: 100%;
+  overflow-y: hidden;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   background: var(--library-panel);
 }
 
-/* Phone: abandon fixed shell — iOS Safari leaves a dead band under fixed inset:0 */
+/* When player is visible, footer overlays — scroll areas get their own padding */
+body:has(.footer--player) .app__content {
+  padding-bottom: 0;
+}
+
+/* Phone playlist tab: only navbar height — artists are in the scroll column */
 @media (max-width: 768px) {
   main.app__content {
-    position: relative;
-    top: auto;
-    right: auto;
-    bottom: auto;
-    left: auto;
-    width: 100%;
-    height: auto;
-    min-height: 0;
-    overflow: visible;
     padding-top: var(--app-content-offset, var(--navbar-stack-height, 60px));
-    padding-bottom: 0;
   }
 
   body.mobile-playlist-no-fixed-strip main.app__content {
     padding-top: var(--navbar-stack-height, var(--app-content-offset, 60px));
-  }
-
-  .app__content > * {
-    flex: none;
-    height: auto;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  /* Player bar overlays — reserve space at end of document scroll */
-  body:has(.footer--player) main.app__content {
-    padding-bottom: 98px;
-  }
-}
-
-@media (max-width: 480px) {
-  body:has(.footer--player) main.app__content {
-    padding-bottom: 80px;
   }
 }
 
@@ -83,16 +52,11 @@
 
 /* Admin page styling - no padding, allow scrolling */
 .app__content--admin {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  width: auto;
-  height: auto;
   padding-top: 0;
   padding-bottom: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  height: 100vh;
+  height: 100dvh;
   background: var(--bg);
 }

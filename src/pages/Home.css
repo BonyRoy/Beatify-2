@@ -514,10 +514,6 @@ body:has(.footer--player) .home__moods-grid {
   overflow-anchor: none;
   scrollbar-width: none;
   padding: clamp(0.75rem, 1.5vw, 1.25rem);
-  padding-bottom: max(
-    clamp(0.75rem, 1.5vw, 1.25rem),
-    env(safe-area-inset-bottom, 0px)
-  );
 }
 
 .home__main-playlist-pane::-webkit-scrollbar {
@@ -845,13 +841,9 @@ body:has(.footer--player) .home__main-playlist-pane {
 
 /* Responsive adjustments for smaller screens */
 @media (max-width: 768px) {
-  /*
-   * Document scroll on iPhone (not nested fixed+overflow). Panel grows with
-   * content and uses min-height so it always fills the screen — no dead band.
-   */
+  /* Restore pre-4284279 shell: fixed viewport + nested pane scroll (no document scroll) */
   .home {
-    height: auto;
-    /* Grow with content only — viewport min-height left empty panel under Artists */
+    height: 100%;
     min-height: 0;
   }
 
@@ -860,9 +852,9 @@ body:has(.footer--player) .home__main-playlist-pane {
     flex-direction: column;
     gap: 0;
     padding: 0;
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-height: 0;
-    height: auto;
+    height: 100%;
   }
 
   .home__view-switch {
@@ -876,13 +868,11 @@ body:has(.footer--player) .home__main-playlist-pane {
   .home__sidebar,
   .home__main,
   .home__moods {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     width: 100%;
-    /* Fill the first screen only — extra min-height was padding empty space
-       under Artists when the section sat near the fold */
     min-height: 0;
-    height: auto;
-    overflow: visible;
+    height: 100%;
+    overflow: hidden;
   }
 
   .home--mobile-view-track .home__main,
@@ -1367,23 +1357,25 @@ body:has(.footer--player) .home__main-playlist-pane {
   .home__sidebar-content,
   .home__main-playlist-pane,
   .home__moods-grid {
-    overflow: visible;
-    flex: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    flex: 1 1 0;
+    min-height: 0;
     height: auto;
     max-height: none;
-    min-height: 0;
   }
 
   .home__sidebar-content,
   .home__main-playlist-pane {
-    /* No bottom inset — safe-area here read as a solid empty band under Artists */
-    padding-bottom: 0;
+    padding-bottom: 0.5rem;
   }
 
+  /* Player overlays — pad scroll column, not the document */
   body:has(.footer--player) .home__main-playlist-pane,
   body:has(.footer--player) .home__sidebar-content,
   body:has(.footer--player) .home__moods-grid {
-    padding-bottom: 0;
+    padding-bottom: 88px;
   }
 
   .home__hero {
@@ -1406,8 +1398,10 @@ body:has(.footer--player) .home__main-playlist-pane {
 }
 
 @media (max-width: 480px) {
-  body:has(.footer--player) .home__main-playlist-pane {
-    padding-bottom: calc(80px + var(--library-gutter));
+  body:has(.footer--player) .home__main-playlist-pane,
+  body:has(.footer--player) .home__sidebar-content,
+  body:has(.footer--player) .home__moods-grid {
+    padding-bottom: 72px;
   }
 }
 

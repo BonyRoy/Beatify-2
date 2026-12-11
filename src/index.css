@@ -46,20 +46,9 @@
   --track-bg-hover: rgba(0, 0, 0, 0.08);
 }
 
-html {
-  /* Cover iPhone home-indicator zone (viewport-fit=cover) */
-  min-height: 100%;
-  min-height: 100dvh;
-  min-height: 100lvh;
-  min-height: -webkit-fill-available;
-  background-color: #121b2a;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-
 html,
 body {
+  height: 100%;
   width: 100%;
   -webkit-user-select: none;
   user-select: none;
@@ -68,12 +57,9 @@ body {
 
 #root {
   width: 100%;
-  min-height: 100%;
-  min-height: 100dvh;
-  min-height: 100lvh;
-  min-height: -webkit-fill-available;
+  height: 100%;
   overflow: hidden;
-  background-color: #121b2a;
+  background-color: var(--library-panel);
 }
 
 img,
@@ -105,49 +91,20 @@ body {
   font-size: 1rem;
   line-height: 1.5;
   letter-spacing: -0.011em;
-  /* Solid hex so iPhone home-indicator never flashes --bg */
-  background-color: #121b2a;
+  background-color: var(--library-panel);
   color: var(--text-primary);
   transition:
     background-color 0.25s,
     color 0.25s;
-  overflow: hidden;
-  overscroll-behavior: none;
-  width: 100%;
-  min-height: 100%;
-  min-height: 100dvh;
-  min-height: 100lvh;
-  min-height: -webkit-fill-available;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  height: 100vh;
+  height: 100dvh;
 }
 
 @media (max-width: 768px) {
-  html,
-  body,
-  #root {
-    background-color: #121b2a;
-    /* svh only — 100lvh made the document taller than the visible screen
-       and showed a ~70px empty library-panel band under Artists on iPhone */
-    min-height: 100svh;
-    min-height: -webkit-fill-available;
-  }
-
   html {
-    overflow-x: hidden;
-    overflow-y: auto;
-    height: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  body {
-    overflow-x: hidden;
-    overflow-y: visible;
-    height: auto;
-    overscroll-behavior-y: none;
-  }
-
-  #root {
-    overflow: visible;
-    height: auto;
+    background-color: var(--library-panel);
   }
 }
 

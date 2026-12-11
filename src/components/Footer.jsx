@@ -2318,9 +2318,12 @@ const Footer = () => {
   const showDesktopVideoMini =
     !isFullScreen && isVideoTrack && !isMobile;
 
-  // No idle copyright bar — it reserved a large empty band under the library.
   if (!currentTrack) {
-    return null;
+    return (
+      <footer className="footer footer--empty">
+        <p className="footer__text">© 2026 Beatify. All rights reserved.</p>
+      </footer>
+    );
   }
 
   return (
