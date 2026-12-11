@@ -846,14 +846,27 @@ body:has(.footer--player) .home__main-playlist-pane {
 /* Responsive adjustments for smaller screens */
 @media (max-width: 768px) {
   /*
-   * Full-bleed flex column on iPhone — no bottom gutter / card frame that
-   * reads as an empty band under Discover.
+   * Document scroll on iPhone (not nested fixed+overflow). Panel grows with
+   * content and uses min-height so it always fills the screen — no dead band.
    */
+  .home {
+    height: auto;
+    min-height: calc(
+      100dvh - var(--app-content-offset, var(--navbar-stack-height, 60px))
+    );
+    min-height: calc(
+      100svh - var(--app-content-offset, var(--navbar-stack-height, 60px))
+    );
+  }
+
   .home__grid {
     display: flex;
     flex-direction: column;
     gap: 0;
     padding: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
   }
 
   .home__view-switch {
@@ -867,10 +880,18 @@ body:has(.footer--player) .home__main-playlist-pane {
   .home__sidebar,
   .home__main,
   .home__moods {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     width: 100%;
-    min-height: 0;
+    min-height: calc(
+      100dvh - var(--app-content-offset, var(--navbar-stack-height, 60px)) -
+        3.5rem
+    );
+    min-height: calc(
+      100svh - var(--app-content-offset, var(--navbar-stack-height, 60px)) -
+        3.5rem
+    );
     height: auto;
+    overflow: visible;
   }
 
   .home--mobile-view-track .home__main,
@@ -1352,12 +1373,29 @@ body:has(.footer--player) .home__main-playlist-pane {
     border-bottom: none;
   }
 
+  .home__sidebar-content,
+  .home__main-playlist-pane,
+  .home__moods-grid {
+    overflow: visible;
+    flex: none;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+  }
+
   .home__sidebar-content {
-    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 0px));
   }
 
   .home__main-playlist-pane {
-    padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+    padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Document scroll: player inset is on main.app__content, not inner panes */
+  body:has(.footer--player) .home__main-playlist-pane,
+  body:has(.footer--player) .home__sidebar-content,
+  body:has(.footer--player) .home__moods-grid {
+    padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 0px));
   }
 
   .home__hero {

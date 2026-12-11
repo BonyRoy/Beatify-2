@@ -76,6 +76,13 @@ body {
   background-color: #121b2a;
 }
 
+@media (max-width: 768px) {
+  #root {
+    overflow: visible;
+    height: auto;
+  }
+}
+
 img,
 picture,
 svg,
@@ -125,6 +132,22 @@ body {
   body,
   #root {
     background-color: #121b2a;
+  }
+
+  html {
+    overflow-x: hidden;
+    overflow-y: auto;
+    height: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body {
+    overflow-x: hidden;
+    overflow-y: visible;
+    height: auto;
+    min-height: 100dvh;
+    min-height: 100svh;
+    overscroll-behavior-y: none;
   }
 }
 
