@@ -11,12 +11,14 @@
 .home__grid {
   display: grid;
   grid-template-columns: minmax(280px, 1fr) minmax(0, 1.8fr) minmax(170px, 0.55fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--library-gutter);
   width: 100%;
   max-width: 1800px;
   margin-inline: auto;
   padding: var(--library-gutter) max(var(--library-gutter), env(safe-area-inset-right))
-    0 max(var(--library-gutter), env(safe-area-inset-left));
+    max(var(--library-gutter), env(safe-area-inset-bottom, 0px))
+    max(var(--library-gutter), env(safe-area-inset-left));
   flex: 1 1 0;
   min-height: 0;
 }
@@ -840,14 +842,19 @@ body:has(.footer--player) .home__main-playlist-pane {
 @media (max-width: 768px) {
   .home__grid {
     grid-template-columns: 1fr;
+    /* Fill the shell — default auto rows left a dead band under the panel */
+    grid-template-rows: minmax(0, 1fr);
   }
 
   .home__era {
     display: none;
   }
 
-  .home__sidebar {
+  .home__sidebar,
+  .home__main,
+  .home__moods {
     height: 100%;
+    min-height: 0;
   }
 
   .home--mobile-view-track .home__main,
@@ -1323,6 +1330,7 @@ body:has(.footer--player) .home__main-playlist-pane {
 @media (max-width: 768px) {
   .home__grid {
     padding-top: 0.5rem;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
   }
 
   .home__hero {

@@ -5,15 +5,17 @@
 }
 
 .app__content {
-  height: 100%;
+  /* Fixed fill avoids mobile 100dvh / toolbar gaps under the library panel */
+  position: fixed;
+  inset: 0;
+  height: auto;
+  width: 100%;
   /* Set by useAppContentOffset from measured fixed navbar + artists/playlist/moods */
   padding-top: var(
     --app-content-offset,
     var(--navbar-stack-height, 73px)
   );
-  /* Idle state has no footer bar; player mode pads scroll areas instead */
   padding-bottom: 0;
-  width: 100%;
   overflow-y: hidden;
   overflow-x: hidden;
   display: flex;
@@ -45,10 +47,11 @@
 
 /* Admin page styling - no padding, allow scrolling */
 .app__content--admin {
+  position: fixed;
+  inset: 0;
   padding-top: 0;
   padding-bottom: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  height: 100vh;
-  height: 100dvh;
+  height: auto;
 }
