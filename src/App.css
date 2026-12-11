@@ -5,25 +5,20 @@
 }
 
 .app__content {
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
   /* Set by useAppContentOffset from measured fixed navbar + artists/playlist/moods */
   padding-top: var(
     --app-content-offset,
     var(--navbar-stack-height, 73px)
   );
-  padding-bottom: 56px; /* matches .footer--empty height (1rem padding + line) */
+  /* Idle state has no footer bar; player mode pads scroll areas instead */
+  padding-bottom: 0;
   width: 100%;
   overflow-y: hidden;
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-}
-
-/* When player is visible, footer overlays - scroll areas get their own padding */
-body:has(.footer--player) .app__content {
-  padding-bottom: 0;
 }
 
 /* Phone playlist tab: only navbar height — artists are in the scroll column */
