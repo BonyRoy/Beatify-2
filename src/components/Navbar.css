@@ -413,8 +413,8 @@
 
 @media (max-width: 768px) {
   .navbar {
-    /* Browser tab: tight top — no fake safe-area band */
-    padding-top: 0.75rem;
+    /* Browser tab: tight top — +2px above search row */
+    padding-top: calc(0.75rem + 2px);
     padding-right: calc(1.125rem + env(safe-area-inset-right, 0px));
     padding-bottom: 0.75rem;
     padding-left: calc(1.125rem + env(safe-area-inset-left, 0px));
@@ -423,7 +423,7 @@
 
   body.app-standalone .navbar {
     padding-top: max(
-      0.75rem,
+      calc(0.75rem + 2px),
       var(--navbar-safe-top, env(safe-area-inset-top, 0px))
     );
   }
@@ -435,7 +435,6 @@
     min-width: 0;
     box-sizing: border-box;
     min-height: 36px;
-    margin-top: 2px;
     padding: 0 0.85rem;
     align-items: center;
   }
@@ -470,7 +469,7 @@
 @media (max-width: 768px) and (display-mode: standalone) {
   .navbar {
     padding-top: max(
-      0.75rem,
+      calc(0.75rem + 2px),
       var(--navbar-safe-top, env(safe-area-inset-top, 0px))
     );
   }
@@ -478,7 +477,7 @@
 
 @media (max-width: 480px) {
   .navbar {
-    padding-top: 0.65rem;
+    padding-top: calc(0.65rem + 2px);
     padding-right: calc(1rem + env(safe-area-inset-right, 0px));
     padding-bottom: 0.65rem;
     padding-left: calc(1rem + env(safe-area-inset-left, 0px));
@@ -487,7 +486,7 @@
 
   body.app-standalone .navbar {
     padding-top: max(
-      0.65rem,
+      calc(0.65rem + 2px),
       var(--navbar-safe-top, env(safe-area-inset-top, 0px))
     );
   }
@@ -518,7 +517,7 @@
 @media (max-width: 480px) and (display-mode: standalone) {
   .navbar {
     padding-top: max(
-      0.65rem,
+      calc(0.65rem + 2px),
       var(--navbar-safe-top, env(safe-area-inset-top, 0px))
     );
   }
