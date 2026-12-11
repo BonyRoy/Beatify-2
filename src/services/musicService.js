@@ -1,38 +1,87 @@
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
 import { db } from "../firebase/config";
+import {
+  idbGetKv,
+  idbSetKv,
+  idbDeleteKv,
+  serializeForIdb,
+  prefetchImagesToIdb,
+} from "../utils/beatifyIdb";
+
+const IDB_MUSIC_KEY = "music_list_v1";
 
 /** In-memory catalog; avoids repeated Firestore reads when many components call fetchMusicList */
 let musicListCache = null;
 let musicListInflight = null;
+let backgroundRefresh = null;
 
 /** Call after admin adds/removes tracks so next fetch gets fresh data */
 export const invalidateMusicListCache = () => {
   musicListCache = null;
+  void idbDeleteKv(IDB_MUSIC_KEY);
 };
+
+async function fetchMusicListFromNetwork() {
+  const q = query(collection(db, "music"), orderBy("uploadedAt", "desc"));
+  const querySnapshot = await getDocs(q);
+  const tracks = [];
+
+  querySnapshot.forEach((docSnap) => {
+    tracks.push(
+      serializeForIdb({
+        id: docSnap.id,
+        ...docSnap.data(),
+      }),
+    );
+  });
+
+  musicListCache = tracks;
+  void idbSetKv(IDB_MUSIC_KEY, tracks);
+
+  // Warm cover blobs for the first page of tracks (non-blocking)
+  const coverUrls = tracks
+    .slice(0, 48)
+    .map((t) => t.coverUrl || t.artworkUrl || t.albumArtUrl)
+    .filter(Boolean);
+  void prefetchImagesToIdb(coverUrls, 48);
+
+  return tracks;
+}
+
+function refreshMusicListInBackground() {
+  if (backgroundRefresh || musicListInflight) return;
+  backgroundRefresh = fetchMusicListFromNetwork()
+    .catch(() => null)
+    .finally(() => {
+      backgroundRefresh = null;
+    });
+}
 
 /**
  * Fetch all music tracks from Firestore.
- * Concurrent callers share one request; results are cached for the SPA session.
+ * IndexedDB + memory cache: UI can paint instantly, then quietly revalidate.
+ * Concurrent callers share one network request.
  */
-export const fetchMusicList = async () => {
-  if (musicListCache) return musicListCache;
+export const fetchMusicList = async ({ force = false } = {}) => {
+  if (!force && musicListCache) {
+    refreshMusicListInBackground();
+    return musicListCache;
+  }
+
+  if (!force) {
+    const cached = await idbGetKv(IDB_MUSIC_KEY);
+    if (Array.isArray(cached?.value) && cached.value.length > 0) {
+      musicListCache = cached.value;
+      refreshMusicListInBackground();
+      return cached.value;
+    }
+  }
+
   if (musicListInflight) return musicListInflight;
 
   musicListInflight = (async () => {
     try {
-      const q = query(collection(db, "music"), orderBy("uploadedAt", "desc"));
-      const querySnapshot = await getDocs(q);
-      const tracks = [];
-
-      querySnapshot.forEach((doc) => {
-        tracks.push({
-          id: doc.id,
-          ...doc.data(),
-        });
-      });
-
-      musicListCache = tracks;
-      return tracks;
+      return await fetchMusicListFromNetwork();
     } finally {
       musicListInflight = null;
     }

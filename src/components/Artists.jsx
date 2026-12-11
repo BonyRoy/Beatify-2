@@ -472,13 +472,15 @@ const Artists = ({
       const containerRect = scrollContainer.getBoundingClientRect();
       const isVisible =
         rect.left >= containerRect.left && rect.right <= containerRect.right;
-      if (!isVisible) {
-        selectedCard.scrollIntoView({
-          behavior: "smooth",
-          block: "nearest",
-          inline: "center",
-        });
-      }
+      if (isVisible) return;
+      // Scroll only this strip — scrollIntoView also nudges parent vertical panes.
+      const left =
+        selectedCard.offsetLeft -
+        (scrollContainer.clientWidth - selectedCard.offsetWidth) / 2;
+      scrollContainer.scrollTo({
+        left: Math.max(0, left),
+        behavior: "smooth",
+      });
     };
 
     const resetTimer = () => {

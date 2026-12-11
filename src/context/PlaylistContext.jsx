@@ -19,15 +19,25 @@ export function PlaylistProvider({ children }) {
   const [userPlaylistsTick, setUserPlaylistsTick] = useState(0);
 
   useEffect(() => {
-    const load = () =>
-      ensureFeelsPlaylists()
-        .then(() => fetchPlaylists())
-        .then(setPlaylists)
-        .catch((e) => {
-          console.warn("[PlaylistContext] Failed to load playlists:", e);
-          setPlaylists([]);
-        });
+    let cancelled = false;
+    const load = async () => {
+      try {
+        // Instant paint from IndexedDB / memory, then ensure + revalidate
+        const cached = await fetchPlaylists();
+        if (!cancelled && cached.length) setPlaylists(cached);
+        await ensureFeelsPlaylists();
+        // ensureFeels already forced a network read; memory cache is warm
+        const fresh = await fetchPlaylists();
+        if (!cancelled) setPlaylists(fresh);
+      } catch (e) {
+        console.warn("[PlaylistContext] Failed to load playlists:", e);
+        if (!cancelled) setPlaylists([]);
+      }
+    };
     load();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {

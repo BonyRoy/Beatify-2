@@ -24,7 +24,7 @@ const DefaultTrackArtIcon = () => (
 );
 
 const MobileTopTrackTile = ({ track, isSelected, isPlaying, onPlay }) => {
-  const { getAlbumArt, fetchAlbumArt } = useAlbumArt();
+  const { getAlbumArt, fetchAlbumArt, resolveCoverUrl } = useAlbumArt();
   const { getPlayCount } = useTrackPlayCounts();
   const trackIdentifier = track.uuid || track.id;
   const playCount = getPlayCount(trackIdentifier);
@@ -39,6 +39,12 @@ const MobileTopTrackTile = ({ track, isSelected, isPlaying, onPlay }) => {
   useEffect(() => {
     setArtImgFailed(false);
   }, [track.uuid, track.id, albumArtUrl]);
+
+  useEffect(() => {
+    if (track?.coverUrl || track?.artworkUrl || track?.albumArtUrl) {
+      resolveCoverUrl(track);
+    }
+  }, [track, resolveCoverUrl]);
 
   useEffect(() => {
     if (albumArtUrl || !track.fileUrl) return;

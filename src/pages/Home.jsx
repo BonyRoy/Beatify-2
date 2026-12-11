@@ -276,7 +276,7 @@ const MusicTrack = ({
   isSelected,
   isPlaying = false,
 }) => {
-  const { getAlbumArt, fetchAlbumArt } = useAlbumArt();
+  const { getAlbumArt, fetchAlbumArt, resolveCoverUrl } = useAlbumArt();
   const { getPlayCount } = useTrackPlayCounts();
   const trackRowRef = useRef(null);
 
@@ -293,9 +293,16 @@ const MusicTrack = ({
   const [titleDuration, setTitleDuration] = useState(20);
   const [artistDuration, setArtistDuration] = useState(20);
 
-  // Get album art - stored URL or cached extracted
+  // Get album art - stored URL, IDB blob URL, or cached extracted
   const albumArtUrl = getAlbumArt(track);
   const formatTag = getTrackFormatTag(track);
+
+  // Prefer IndexedDB blob for remote coverUrl (cuts Storage traffic)
+  useEffect(() => {
+    if (track?.coverUrl || track?.artworkUrl || track?.albumArtUrl) {
+      resolveCoverUrl(track);
+    }
+  }, [track, resolveCoverUrl]);
 
   // Lazy load embedded album art when track scrolls into view
   useEffect(() => {
@@ -546,67 +553,6 @@ const Home = () => {
   const sidebarContentRef = useRef(null);
   const preloadedRef = useRef(false);
 
-  // While this screen is active, return to the playing song only after the
-  // tracks list has been idle for 25 seconds. This moves the viewport only.
-  useEffect(() => {
-    if (!isPlaying || !currentTrack || !sidebarContentRef.current) return;
-
-    const scrollContainer = sidebarContentRef.current;
-    const trackId = currentTrack.uuid || currentTrack.id;
-    let inactivityTimer = null;
-    let isAutoScrolling = false;
-
-    const scrollToPlayingTrack = () => {
-      const trackEl = Array.from(
-        scrollContainer.querySelectorAll("[data-track-id]"),
-      ).find((element) => element.dataset.trackId === String(trackId));
-      if (!trackEl) return;
-      const trackRect = trackEl.getBoundingClientRect();
-      const containerRect = scrollContainer.getBoundingClientRect();
-      const targetTop = Math.max(
-        0,
-        scrollContainer.scrollTop + trackRect.top - containerRect.top - 8,
-      );
-
-      if (Math.abs(scrollContainer.scrollTop - targetTop) < 4) return;
-      isAutoScrolling = true;
-      scrollContainer.scrollTo({ top: targetTop, behavior: "smooth" });
-      window.setTimeout(() => {
-        isAutoScrolling = false;
-      }, 700);
-    };
-
-    const resetTimer = () => {
-      if (inactivityTimer) clearTimeout(inactivityTimer);
-      inactivityTimer = setTimeout(scrollToPlayingTrack, 25000);
-    };
-
-    const handleUserScroll = () => {
-      if (!isAutoScrolling) resetTimer();
-    };
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        resetTimer();
-      } else if (inactivityTimer) {
-        clearTimeout(inactivityTimer);
-        inactivityTimer = null;
-      }
-    };
-
-    if (document.visibilityState === "visible") resetTimer();
-    scrollContainer.addEventListener("scroll", handleUserScroll, {
-      passive: true,
-    });
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    return () => {
-      if (inactivityTimer) clearTimeout(inactivityTimer);
-      scrollContainer.removeEventListener("scroll", handleUserScroll);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, [isPlaying, currentTrack]);
-
   useEffect(() => {
     loadMusicList();
 
@@ -663,17 +609,17 @@ const Home = () => {
 
   const loadMusicList = async () => {
     try {
-      setLoading(true);
       setError(null);
+      // Show cached catalog immediately when present; spinner only on cold start
       const tracks = await fetchMusicList();
       setMusicList(tracks);
       setFullMusicList(tracks);
+      setLoading(false);
     } catch (err) {
       console.error("Error loading music list:", err);
       setError(
         "Failed to load music. Please check your Firebase configuration.",
       );
-    } finally {
       setLoading(false);
     }
   };
@@ -927,7 +873,7 @@ const Home = () => {
   };
 
   // Keep the catalogue order intact. If the playing song is beyond the lazy
-  // window, render through it so the idle viewport scroll can reach it.
+  // window, render through it so it stays reachable without jumping the list.
   const renderedTrackCount = useMemo(() => {
     if (!currentTrack) return visibleCount;
     const currentId = currentTrack.uuid || currentTrack.id;

@@ -98,6 +98,7 @@ body {
     color 0.25s;
   overflow-x: hidden;
   overflow-y: hidden;
+  overscroll-behavior: none;
   height: 100vh;
   height: 100dvh;
 }

@@ -43,6 +43,8 @@
   display: flex;
   flex-direction: column;
   gap: 0;
+  overscroll-behavior-y: none;
+  overflow-anchor: none;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -505,7 +507,8 @@ body:has(.footer--player) .home__moods-grid {
   gap: clamp(0.875rem, 2vw, 1.75rem);
   overflow-x: hidden;
   overflow-y: auto;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: none;
+  overflow-anchor: none;
   scrollbar-width: none;
   padding: clamp(0.75rem, 1.5vw, 1.25rem);
 }
@@ -573,6 +576,8 @@ body:has(.footer--player) .home__main-playlist-pane {
   flex: 1;
   padding: 1rem;
   overflow-y: auto;
+  overscroll-behavior-y: none;
+  overflow-anchor: none;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -784,6 +789,8 @@ body:has(.footer--player) .home__main-playlist-pane {
   gap: 0.75rem;
   overflow-y: auto;
   padding-bottom: 4px;
+  overscroll-behavior-y: none;
+  overflow-anchor: none;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }

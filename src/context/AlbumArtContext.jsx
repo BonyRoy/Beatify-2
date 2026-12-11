@@ -4,8 +4,17 @@ import React, {
   useState,
   useCallback,
   useRef,
+  useEffect,
 } from "react";
 import { extractCoverDataUrlFromBlob } from "../utils/extractCoverFromMediaFile";
+import {
+  idbGetImage,
+  idbSetImage,
+  dataUrlToBlob,
+  blobToDataUrl,
+  getProxiedFetchUrl,
+  getCachedImageObjectUrl,
+} from "../utils/beatifyIdb";
 
 const AlbumArtContext = createContext();
 
@@ -15,23 +24,16 @@ export const useAlbumArt = () => {
   return ctx;
 };
 
-const getFetchUrl = (url) => {
-  if (
-    typeof window === "undefined" ||
-    !url?.startsWith("https://firebasestorage.googleapis.com/")
-  )
-    return url;
-  if (window.location.hostname === "localhost")
-    return "/storage-proxy" + url.slice("https://firebasestorage.googleapis.com".length);
-  return "/api/storage-proxy?url=" + encodeURIComponent(url);
-};
-
 /** First ~768 KiB covers almost all ID3v2 + embedded pictures without full file download */
 const COVER_RANGE_BYTES = 786432;
 
 function looksLikeVideoPath(url) {
   const pathOnly = (url || "").split("?")[0] || "";
   return /\.(mp4|webm|m4v|mov)(\?|$)/i.test(pathOnly);
+}
+
+function artCacheKey(fileUrl) {
+  return `albumart:${fileUrl}`;
 }
 
 /**
@@ -66,7 +68,7 @@ async function fetchFullBlob(fetchUrl) {
 }
 
 const extractFromUrl = async (url) => {
-  const fetchUrl = getFetchUrl(url);
+  const fetchUrl = getProxiedFetchUrl(url);
 
   if (!looksLikeVideoPath(url)) {
     const chunk = await fetchBlobChunkForCover(fetchUrl);
@@ -85,6 +87,7 @@ export const AlbumArtProvider = ({ children }) => {
   const [cache, setCache] = useState({});
   const cacheRef = useRef({});
   const inProgressRef = useRef(new Set());
+  const remoteUrlCacheRef = useRef({});
 
   cacheRef.current = cache;
 
@@ -101,9 +104,21 @@ export const AlbumArtProvider = ({ children }) => {
 
     inProgressRef.current.add(url);
     try {
+      // IndexedDB hit from a previous session
+      const stored = await idbGetImage(artCacheKey(url));
+      if (stored?.blob) {
+        const dataUrl = await blobToDataUrl(stored.blob);
+        if (dataUrl) {
+          setCache((c) => ({ ...c, [url]: dataUrl }));
+          return dataUrl;
+        }
+      }
+
       const dataUrl = await extractFromUrl(url);
       if (dataUrl) {
         setCache((c) => ({ ...c, [url]: dataUrl }));
+        const blob = dataUrlToBlob(dataUrl);
+        if (blob) void idbSetImage(artCacheKey(url), blob);
         return dataUrl;
       }
     } catch {
@@ -116,13 +131,40 @@ export const AlbumArtProvider = ({ children }) => {
 
   const getAlbumArt = useCallback((track) => {
     const stored = track?.coverUrl || track?.artworkUrl || track?.albumArtUrl;
-    if (stored) return stored;
+    if (stored) {
+      return remoteUrlCacheRef.current[stored] || stored;
+    }
     const url = track?.fileUrl || track?.url;
     return url ? cache[url] : null;
   }, [cache]);
 
+  /** Prefer IDB/blob URL for remote coverUrl to skip repeat Storage downloads */
+  const resolveCoverUrl = useCallback(async (track) => {
+    const stored = track?.coverUrl || track?.artworkUrl || track?.albumArtUrl;
+    if (!stored) return getAlbumArt(track);
+    if (remoteUrlCacheRef.current[stored]) return remoteUrlCacheRef.current[stored];
+    if (stored.startsWith("/") || stored.startsWith("data:") || stored.startsWith("blob:")) {
+      return stored;
+    }
+    const objUrl = await getCachedImageObjectUrl(stored);
+    if (objUrl) {
+      remoteUrlCacheRef.current[stored] = objUrl;
+      // trigger re-render for consumers using getAlbumArt
+      setCache((c) => ({ ...c }));
+      return objUrl;
+    }
+    return stored;
+  }, [getAlbumArt]);
+
+  // Warm a few visible covers after mount when tracks later call resolveCoverUrl
+  useEffect(() => {
+    remoteUrlCacheRef.current = remoteUrlCacheRef.current || {};
+  }, []);
+
   return (
-    <AlbumArtContext.Provider value={{ getAlbumArt, fetchAlbumArt, cache }}>
+    <AlbumArtContext.Provider
+      value={{ getAlbumArt, fetchAlbumArt, resolveCoverUrl, cache }}
+    >
       {children}
     </AlbumArtContext.Provider>
   );

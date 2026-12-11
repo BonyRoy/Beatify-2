@@ -9,8 +9,19 @@ import {
   query,
 } from "firebase/firestore";
 import { db } from "../firebase/config";
+import { idbGetKv, idbSetKv, idbDeleteKv } from "../utils/beatifyIdb";
 
 const PLAYLISTS_COLLECTION = "playlists";
+const IDB_PLAYLISTS_KEY = "playlists_v1";
+
+let playlistsCache = null;
+let playlistsInflight = null;
+let playlistsBackground = null;
+
+export function invalidatePlaylistsCache() {
+  playlistsCache = null;
+  void idbDeleteKv(IDB_PLAYLISTS_KEY);
+}
 
 /**
  * Feels themes as normal playlists.
@@ -35,7 +46,7 @@ export async function ensureFeelsPlaylists() {
 
   ensureFeelsInflight = (async () => {
     try {
-      const existing = await fetchPlaylists();
+      const existing = await fetchPlaylists({ force: true });
       const byName = new Map();
 
       for (const playlist of existing) {
@@ -85,35 +96,74 @@ export async function ensureFeelsPlaylists() {
   return ensureFeelsInflight;
 }
 
+async function fetchPlaylistsFromNetwork() {
+  const ref = collection(db, PLAYLISTS_COLLECTION);
+  let snap;
+  try {
+    const q = query(ref, orderBy("order", "asc"));
+    snap = await getDocs(q);
+  } catch {
+    snap = await getDocs(ref);
+  }
+  const list = snap.docs.map((d) => {
+    const data = d.data();
+    return {
+      id: d.id,
+      name: data.name || "",
+      image: data.image || "",
+      trackIds: Array.isArray(data.trackIds) ? data.trackIds : [],
+      order: typeof data.order === "number" ? data.order : 0,
+    };
+  });
+  list.sort((a, b) => a.order - b.order);
+  playlistsCache = list;
+  void idbSetKv(IDB_PLAYLISTS_KEY, list);
+  return list;
+}
+
+function refreshPlaylistsInBackground() {
+  if (playlistsBackground || playlistsInflight) return;
+  playlistsBackground = fetchPlaylistsFromNetwork()
+    .catch(() => null)
+    .finally(() => {
+      playlistsBackground = null;
+    });
+}
+
 /**
- * Fetch all playlists from Firestore
+ * Fetch all playlists from Firestore (IndexedDB + memory, then revalidate).
  * @returns {Promise<Array<{id: string, name: string, image: string, trackIds: string[], order: number}>>}
  */
-export async function fetchPlaylists() {
+export async function fetchPlaylists({ force = false } = {}) {
   try {
-    const ref = collection(db, PLAYLISTS_COLLECTION);
-    let snap;
-    try {
-      const q = query(ref, orderBy("order", "asc"));
-      snap = await getDocs(q);
-    } catch {
-      snap = await getDocs(ref);
+    if (!force && playlistsCache) {
+      refreshPlaylistsInBackground();
+      return playlistsCache;
     }
-    const list = snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        name: data.name || "",
-        image: data.image || "",
-        trackIds: Array.isArray(data.trackIds) ? data.trackIds : [],
-        order: typeof data.order === "number" ? data.order : 0,
-      };
-    });
-    list.sort((a, b) => a.order - b.order);
-    return list;
+
+    if (!force) {
+      const cached = await idbGetKv(IDB_PLAYLISTS_KEY);
+      if (Array.isArray(cached?.value) && cached.value.length > 0) {
+        playlistsCache = cached.value;
+        refreshPlaylistsInBackground();
+        return cached.value;
+      }
+    }
+
+    if (playlistsInflight) return playlistsInflight;
+
+    playlistsInflight = (async () => {
+      try {
+        return await fetchPlaylistsFromNetwork();
+      } finally {
+        playlistsInflight = null;
+      }
+    })();
+
+    return await playlistsInflight;
   } catch (e) {
     console.warn("Failed to fetch playlists:", e);
-    return [];
+    return playlistsCache || [];
   }
 }
 
@@ -132,6 +182,7 @@ export async function createPlaylist({ name, image, trackIds = [] }) {
       order,
       updatedAt: new Date().toISOString(),
     });
+    invalidatePlaylistsCache();
     return { id: ref.id, success: true };
   } catch (e) {
     console.error("Failed to create playlist:", e);
@@ -152,6 +203,7 @@ export async function updatePlaylist(id, { name, image, trackIds }) {
     if (image !== undefined) updates.image = String(image).trim();
     if (trackIds !== undefined) updates.trackIds = Array.isArray(trackIds) ? trackIds : [];
     await setDoc(ref, { ...snap.data(), ...updates }, { merge: true });
+    invalidatePlaylistsCache();
     return { success: true };
   } catch (e) {
     console.error("Failed to update playlist:", e);
@@ -166,6 +218,7 @@ export async function deletePlaylist(id) {
   try {
     const ref = doc(db, PLAYLISTS_COLLECTION, id);
     await deleteDoc(ref);
+    invalidatePlaylistsCache();
     return { success: true };
   } catch (e) {
     console.error("Failed to delete playlist:", e);
