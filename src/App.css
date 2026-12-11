@@ -40,11 +40,9 @@
     left: auto;
     width: 100%;
     height: auto;
-    min-height: 100dvh;
-    min-height: 100svh;
+    min-height: 0;
     overflow: visible;
     padding-top: var(--app-content-offset, var(--navbar-stack-height, 60px));
-    /* Safe-area only on inner panes — doubling it here left a ~70px empty band */
     padding-bottom: 0;
   }
 

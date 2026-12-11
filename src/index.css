@@ -76,13 +76,6 @@ body {
   background-color: #121b2a;
 }
 
-@media (max-width: 768px) {
-  #root {
-    overflow: visible;
-    height: auto;
-  }
-}
-
 img,
 picture,
 svg,
@@ -132,6 +125,10 @@ body {
   body,
   #root {
     background-color: #121b2a;
+    /* svh only — 100lvh made the document taller than the visible screen
+       and showed a ~70px empty library-panel band under Artists on iPhone */
+    min-height: 100svh;
+    min-height: -webkit-fill-available;
   }
 
   html {
@@ -145,9 +142,12 @@ body {
     overflow-x: hidden;
     overflow-y: visible;
     height: auto;
-    min-height: 100dvh;
-    min-height: 100svh;
     overscroll-behavior-y: none;
+  }
+
+  #root {
+    overflow: visible;
+    height: auto;
   }
 }
 

@@ -851,12 +851,8 @@ body:has(.footer--player) .home__main-playlist-pane {
    */
   .home {
     height: auto;
-    min-height: calc(
-      100dvh - var(--app-content-offset, var(--navbar-stack-height, 60px))
-    );
-    min-height: calc(
-      100svh - var(--app-content-offset, var(--navbar-stack-height, 60px))
-    );
+    /* Grow with content only — viewport min-height left empty panel under Artists */
+    min-height: 0;
   }
 
   .home__grid {
@@ -1380,8 +1376,8 @@ body:has(.footer--player) .home__main-playlist-pane {
 
   .home__sidebar-content,
   .home__main-playlist-pane {
-    /* Single safe-area pad — was stacked with app__content and looked like a gap */
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    /* No bottom inset — safe-area here read as a solid empty band under Artists */
+    padding-bottom: 0;
   }
 
   body:has(.footer--player) .home__main-playlist-pane,
