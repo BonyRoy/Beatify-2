@@ -1,6 +1,7 @@
 .home {
   --library-gutter: clamp(0.75rem, 1.5vw, 1.5rem);
   width: 100%;
+  height: 100%;
   min-height: 0;
   flex: 1 1 0;
   display: flex;
@@ -10,7 +11,6 @@
 
 @media (max-width: 768px) {
   .home {
-    /* Continuity with iOS under-chrome; panel already fills the grid row */
     background: var(--library-panel);
   }
 }
@@ -23,8 +23,6 @@
   width: 100%;
   max-width: 1800px;
   margin-inline: auto;
-  /* Bottom: small gutter only — safe-area padding lives inside the scroll pane
-     so iPhone doesn’t show an empty --bg band under the rounded panel. */
   padding: var(--library-gutter) max(var(--library-gutter), env(safe-area-inset-right))
     var(--library-gutter)
     max(var(--library-gutter), env(safe-area-inset-left));
@@ -853,52 +851,61 @@ body:has(.footer--player) .home__main-playlist-pane {
 
 /* Responsive adjustments for smaller screens */
 @media (max-width: 768px) {
+  /*
+   * Flex instead of 1-col grid: iOS Safari often won’t stretch a lone
+   * grid row to the shell, which leaves the empty band under Discover.
+   */
   .home__grid {
-    grid-template-columns: 1fr;
-    /* Fill the shell — default auto rows left a dead band under the panel */
-    grid-template-rows: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding-top: 0.5rem;
+    padding-bottom: 0;
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
   }
 
   .home__era {
-    display: none;
+    display: none !important;
   }
 
   .home__sidebar,
   .home__main,
   .home__moods {
-    height: 100%;
+    flex: 1 1 0;
+    width: 100%;
     min-height: 0;
+    height: auto;
   }
 
   .home--mobile-view-track .home__main,
   .home--mobile-view-track .home__moods {
-    display: none;
+    display: none !important;
   }
 
   .home--mobile-view-track .home__sidebar {
-    width: 100%;
+    display: flex;
   }
 
   .home--mobile-view-playlist .home__sidebar,
   .home--mobile-view-playlist .home__moods,
   .home--mobile-view-home .home__sidebar,
   .home--mobile-view-home .home__moods {
-    display: none;
+    display: none !important;
   }
 
   .home--mobile-view-playlist .home__main,
   .home--mobile-view-home .home__main {
-    width: 100%;
+    display: flex;
   }
 
   .home--mobile-view-moods .home__sidebar,
   .home--mobile-view-moods .home__main {
-    display: none;
+    display: none !important;
   }
 
   .home--mobile-view-moods .home__moods {
     display: flex;
-    width: 100%;
   }
 
   body.moods-header-visible .home__moods-grid {
@@ -1341,12 +1348,6 @@ body:has(.footer--player) .home__main-playlist-pane {
 }
 
 @media (max-width: 768px) {
-  .home__grid {
-    padding-top: 0.5rem;
-    /* Flush to screen bottom — side gutters only (kills iPhone dead band) */
-    padding-bottom: 0;
-  }
-
   .home__sidebar,
   .home__main,
   .home__moods {
@@ -1355,8 +1356,16 @@ body:has(.footer--player) .home__main-playlist-pane {
     border-bottom-width: 0;
   }
 
+  .home__view-switch {
+    margin-bottom: 0.35rem;
+  }
+
   .home__sidebar-content {
     padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .home__main-playlist-pane {
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
   }
 
   .home__hero {

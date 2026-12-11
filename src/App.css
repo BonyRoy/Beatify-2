@@ -6,23 +6,22 @@
 
 .app__content {
   /*
-   * Fill the iOS *layout* viewport (large). Sizing to visualViewport/100dvh
-   * leaves a dead band under the panel on iPhone Safari.
+   * iPhone Safari: use ONLY inset (no height). Mixing height:100% / 100dvh
+   * with inset:0 makes bottom:0 lose and leaves a dead band under the panel.
    */
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
-  height: 100%;
-  min-height: 100lvh;
-  min-height: -webkit-fill-available;
   /* Set by useAppContentOffset from measured fixed navbar + artists/playlist/moods */
   padding-top: var(
     --app-content-offset,
     var(--navbar-stack-height, 73px)
   );
   padding-bottom: 0;
-  overflow-y: hidden;
-  overflow-x: hidden;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -44,21 +43,23 @@
 .app__content > * {
   flex: 1 1 0;
   min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
 }
 
 .app__content--admin > * {
   display: block;
+  height: auto;
 }
 
 /* Admin page styling - no padding, allow scrolling */
 .app__content--admin {
   position: fixed;
-  inset: 0;
-  height: 100%;
-  min-height: 100lvh;
-  min-height: -webkit-fill-available;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   padding-top: 0;
   padding-bottom: 0;
   overflow-y: auto;
