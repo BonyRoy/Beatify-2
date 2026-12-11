@@ -1368,7 +1368,7 @@ body:has(.footer--player) .home__main-playlist-pane {
 
   .home__sidebar-content,
   .home__main-playlist-pane {
-    padding-bottom: 0.5rem;
+    padding-bottom: 0;
   }
 
   /* Player overlays — pad scroll column, not the document */

@@ -1216,13 +1216,6 @@ const Home = () => {
                 isPlaying={isPlaying}
                 onTrackClick={handleMobileTopTrackClick}
               />
-              <Artists
-                inline
-                artists={allArtists}
-                selectedArtist={selectedArtist}
-                searchQuery={searchQuery}
-                onArtistClick={handleArtistClick}
-              />
               {browseAlbums.length > 0 && (
                 <section className="era-scroll" aria-label="Browse albums">
                   <div className="era-scroll__header">
@@ -1279,6 +1272,14 @@ const Home = () => {
                   onEraClick={handleEraClick}
                 />
               )}
+              {/* Last in pane so Discover ends on Artists — no empty band under the strip */}
+              <Artists
+                inline
+                artists={allArtists}
+                selectedArtist={selectedArtist}
+                searchQuery={searchQuery}
+                onArtistClick={handleArtistClick}
+              />
             </div>
           </section>
         )}

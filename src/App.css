@@ -6,26 +6,19 @@
 
 .app__content {
   height: 100vh;
-  height: 100dvh;
   /* Set by useAppContentOffset from measured fixed navbar + artists/playlist/moods */
   padding-top: var(
     --app-content-offset,
     var(--navbar-stack-height, 73px)
   );
-  /* Matches .footer--empty height when no track is playing */
-  padding-bottom: 56px;
+  /* No idle footer pad — that 56px was the empty band under Discover on iPhone */
+  padding-bottom: 0;
   width: 100%;
   overflow-y: hidden;
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  background: var(--library-panel);
-}
-
-/* When player is visible, footer overlays — scroll areas get their own padding */
-body:has(.footer--player) .app__content {
-  padding-bottom: 0;
 }
 
 /* Phone playlist tab: only navbar height — artists are in the scroll column */
@@ -57,6 +50,4 @@ body:has(.footer--player) .app__content {
   overflow-y: auto;
   overflow-x: hidden;
   height: 100vh;
-  height: 100dvh;
-  background: var(--bg);
 }

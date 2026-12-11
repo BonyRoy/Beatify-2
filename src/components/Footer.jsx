@@ -2318,12 +2318,9 @@ const Footer = () => {
   const showDesktopVideoMini =
     !isFullScreen && isVideoTrack && !isMobile;
 
+  // Idle copyright bar reserved a permanent empty band under Discover on iPhone.
   if (!currentTrack) {
-    return (
-      <footer className="footer footer--empty">
-        <p className="footer__text">© 2026 Beatify. All rights reserved.</p>
-      </footer>
-    );
+    return null;
   }
 
   return (
