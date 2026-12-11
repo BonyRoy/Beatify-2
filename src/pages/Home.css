@@ -6,13 +6,7 @@
   flex: 1 1 0;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
-}
-
-@media (max-width: 768px) {
-  .home {
-    background: var(--library-panel);
-  }
+  background: var(--library-panel);
 }
 
 .home__grid {

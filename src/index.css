@@ -5,8 +5,6 @@
   --navbar-safe-top: env(safe-area-inset-top, 0px);
   /* Legacy alias used in layout fallbacks before JS measures the navbar */
   --app-safe-top: var(--navbar-safe-top);
-  /* Layout viewport height — set by safeAreaFix.js */
-  --app-height: 100%;
 }
 
 * {
@@ -49,7 +47,12 @@
 }
 
 html {
-  height: 100%;
+  /* Cover iPhone home-indicator zone (viewport-fit=cover) */
+  min-height: 100%;
+  min-height: 100dvh;
+  min-height: 100lvh;
+  min-height: -webkit-fill-available;
+  background-color: #121b2a;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -58,8 +61,6 @@ html {
 html,
 body {
   width: 100%;
-  height: 100%;
-  min-height: 100%;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -67,9 +68,12 @@ body {
 
 #root {
   width: 100%;
-  height: var(--app-height, 100%);
-  min-height: var(--app-height, 100%);
+  min-height: 100%;
+  min-height: 100dvh;
+  min-height: 100lvh;
+  min-height: -webkit-fill-available;
   overflow: hidden;
+  background-color: #121b2a;
 }
 
 img,
@@ -101,24 +105,33 @@ body {
   font-size: 1rem;
   line-height: 1.5;
   letter-spacing: -0.011em;
-  background-color: var(--bg);
+  /* Solid hex so iPhone home-indicator never flashes --bg */
+  background-color: #121b2a;
   color: var(--text-primary);
   transition:
     background-color 0.25s,
     color 0.25s;
   overflow: hidden;
   overscroll-behavior: none;
-  /* Do not position:fixed the body on iOS — it breaks nested fixed shells */
   width: 100%;
-  height: var(--app-height, 100%);
+  min-height: 100%;
+  min-height: 100dvh;
+  min-height: 100lvh;
+  min-height: -webkit-fill-available;
 }
 
 @media (max-width: 768px) {
   html,
   body,
   #root {
-    background-color: var(--library-panel);
+    background-color: #121b2a;
   }
+}
+
+[data-theme="light"] body,
+[data-theme="light"] #root,
+[data-theme="light"] html {
+  background-color: #fff;
 }
 
 :where(button, a, [role="button"]):focus-visible {

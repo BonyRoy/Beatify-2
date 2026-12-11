@@ -19,7 +19,7 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
 
-    <!-- PWA and Mobile Support -->
+    <!-- PWA and Mobile Support — match library panel so iPhone home-indicator matches UI -->
     <meta name="theme-color" content="#121b2a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta
@@ -36,25 +36,14 @@
     <meta name="apple-mobile-web-app-title" content="Beatify" />
 
     <title>Beatify</title>
-    <script>
-      (function () {
-        function setAppHeight() {
-          var h = Math.max(
-            document.documentElement.clientHeight || 0,
-            window.innerHeight || 0
-          );
-          if (h > 0) {
-            document.documentElement.style.setProperty("--app-height", h + "px");
-          }
-        }
-        setAppHeight();
-        window.addEventListener("resize", setAppHeight);
-        window.addEventListener("orientationchange", function () {
-          setTimeout(setAppHeight, 50);
-          setTimeout(setAppHeight, 300);
-        });
-      })();
-    </script>
+    <style>
+      /* Before CSS loads: paint home-indicator zone the same as the library */
+      html,
+      body {
+        background-color: #121b2a;
+        margin: 0;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
