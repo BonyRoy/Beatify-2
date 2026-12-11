@@ -8,6 +8,13 @@
   background: var(--bg);
 }
 
+@media (max-width: 768px) {
+  .home {
+    /* Continuity with iOS under-chrome; panel already fills the grid row */
+    background: var(--library-panel);
+  }
+}
+
 .home__grid {
   display: grid;
   grid-template-columns: minmax(280px, 1fr) minmax(0, 1.8fr) minmax(170px, 0.55fr);
@@ -1336,11 +1343,20 @@ body:has(.footer--player) .home__main-playlist-pane {
 @media (max-width: 768px) {
   .home__grid {
     padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
+    /* Flush to screen bottom — side gutters only (kills iPhone dead band) */
+    padding-bottom: 0;
+  }
+
+  .home__sidebar,
+  .home__main,
+  .home__moods {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    border-bottom-width: 0;
   }
 
   .home__sidebar-content {
-    padding-bottom: max(4px, env(safe-area-inset-bottom, 0px));
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
   }
 
   .home__hero {

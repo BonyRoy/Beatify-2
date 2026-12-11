@@ -6,17 +6,15 @@
 
 .app__content {
   /*
-   * iPhone Safari: pin to visualViewport (--app-height from safeAreaFix.js).
-   * inset:0 / 100dvh alone leave a dead --bg band under the toolbar.
+   * Fill the iOS *layout* viewport (large). Sizing to visualViewport/100dvh
+   * leaves a dead band under the panel on iPhone Safari.
    */
   position: fixed;
-  top: var(--app-offset-top, 0px);
-  left: 0;
-  right: 0;
-  bottom: auto;
+  inset: 0;
   width: 100%;
-  height: var(--app-height, 100dvh);
-  max-height: var(--app-height, 100dvh);
+  height: 100%;
+  min-height: 100lvh;
+  min-height: -webkit-fill-available;
   /* Set by useAppContentOffset from measured fixed navbar + artists/playlist/moods */
   padding-top: var(
     --app-content-offset,
@@ -28,12 +26,14 @@
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+  background: var(--bg);
 }
 
 /* Phone playlist tab: only navbar height — artists are in the scroll column */
 @media (max-width: 768px) {
   main.app__content {
     padding-top: var(--app-content-offset, var(--navbar-stack-height, 60px));
+    background: var(--library-panel);
   }
 
   body.mobile-playlist-no-fixed-strip main.app__content {
@@ -55,14 +55,13 @@
 /* Admin page styling - no padding, allow scrolling */
 .app__content--admin {
   position: fixed;
-  top: var(--app-offset-top, 0px);
-  left: 0;
-  right: 0;
-  bottom: auto;
-  height: var(--app-height, 100dvh);
-  max-height: var(--app-height, 100dvh);
+  inset: 0;
+  height: 100%;
+  min-height: 100lvh;
+  min-height: -webkit-fill-available;
   padding-top: 0;
   padding-bottom: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  background: var(--bg);
 }
