@@ -1370,13 +1370,13 @@ body:has(.footer--player) .home__main-playlist-pane {
     padding-bottom: 0;
   }
 
-  /* 5px horizontal strip under Artists (last section in Discover) */
+  /* 7px horizontal strip under Artists (last section in Discover) */
   .home__main-playlist-pane {
-    padding-bottom: 5px;
+    padding-bottom: 7px;
   }
 
   .home .artists-section--inline {
-    padding-bottom: 5px;
+    padding-bottom: 7px;
   }
 
   /* Player overlays — pad scroll column, not the document */
