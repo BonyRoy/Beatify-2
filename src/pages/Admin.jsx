@@ -67,10 +67,8 @@ import {
   deleteFeedback,
   clearAllFeedback,
 } from "../services/feedbackService";
-import {
-  fetchTrackPlayCounts,
-  clearAllCounts,
-} from "../services/trackPlayCountsService";
+import { clearAllCounts } from "../services/trackPlayCountsService";
+import { useTrackPlayCounts } from "../context/TrackPlayCountsContext";
 import {
   getAdminSettings,
   updateAdminPassword,
@@ -150,20 +148,19 @@ const ThemeToggle = ({ isDark, toggleTheme }) => (
   </button>
 );
 
-const ClearWeeklyCountsButton = ({ onClear, disabled = false }) => {
+const ClearWeeklyCountsButton = ({ disabled = false }) => {
   const [clearing, setClearing] = useState(false);
   const handleClick = async () => {
     if (clearing || disabled) return;
     if (
       !window.confirm(
-        "Reset all weekly play counts to 0? This starts a new week.",
+        "Clear play counts for the current week?",
       )
     )
       return;
     setClearing(true);
     try {
       await clearAllCounts();
-      onClear?.();
     } catch (err) {
       console.error("Failed to clear counts:", err);
       alert("Failed to clear counts. Please try again.");
@@ -246,7 +243,7 @@ const Admin = () => {
   const [sortDropdownOpen, setSortDropdownOpen] = useState(false);
   const sortDropdownRef = useRef(null);
   const [bulkSearchQuery, setBulkSearchQuery] = useState("");
-  const [playCounts, setPlayCounts] = useState({});
+  const { counts: playCounts } = useTrackPlayCounts();
   const [songRequests, setSongRequests] = useState([]);
   const [loadingRequests, setLoadingRequests] = useState(false);
   const [clearingRequestId, setClearingRequestId] = useState(null);
@@ -414,24 +411,6 @@ const Admin = () => {
     const interval = setInterval(checkSession, SESSION_CHECK_INTERVAL_MS);
     return () => clearInterval(interval);
   }, [isAuthenticated]);
-
-  const loadPlayCounts = () => {
-    fetchTrackPlayCounts()
-      .then(setPlayCounts)
-      .catch(() => setPlayCounts({}));
-  };
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      loadPlayCounts();
-    }
-  }, [isAuthenticated]);
-
-  useEffect(() => {
-    if ((activeTab === "hip" || activeTab === "listening") && isAuthenticated) {
-      loadPlayCounts();
-    }
-  }, [activeTab, isAuthenticated]);
 
   useEffect(() => {
     if (activeTab === "playlist" && isAuthenticated) {
@@ -3056,10 +3035,9 @@ const Admin = () => {
                                       users play them.
                                     </p>
                                     <p className="admin-listening-chart-empty-hint">
-                                      Clear counts to start a new week.
+                                      Counts restart every Monday at midnight IST.
                                     </p>
                                     <ClearWeeklyCountsButton
-                                      onClear={loadPlayCounts}
                                       disabled={
                                         Object.keys(playCounts).length === 0
                                       }
@@ -3071,9 +3049,7 @@ const Admin = () => {
                                       <h4 className="admin-listening-songs-chart-title">
                                         Top 10 Songs of the Week on Beatify
                                       </h4>
-                                      <ClearWeeklyCountsButton
-                                        onClear={loadPlayCounts}
-                                      />
+                                      <ClearWeeklyCountsButton />
                                     </div>
                                     <div className="admin-listening-bar-chart">
                                       {songData.map((d, i) => (

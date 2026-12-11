@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { Pencil, Trash2 } from "lucide-react";
 import { fuzzyMatches } from "../utils/searchUtils";
+import { shuffle } from "../utils/shuffle";
 import { usePlaylist } from "../context/PlaylistContext";
 import { deleteUserPlaylistById } from "../utils/userPlaylistsStorage";
 import CreatePlaylistModal from "./CreatePlaylistModal";
@@ -299,18 +300,20 @@ const Playlist = ({ hasFavorites = false }) => {
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
-  // Filter playlists based on search query (fuzzy match, ~75% similarity)
+  const shuffledPlaylists = useMemo(() => shuffle(playlistImages), [playlistImages]);
+
+  // Filter the shuffled list so search and viewport changes preserve its order.
   const filteredPlaylists = useMemo(() => {
     let list = !searchQuery
-      ? playlistImages
-      : playlistImages.filter((playlist) =>
+      ? shuffledPlaylists
+      : shuffledPlaylists.filter((playlist) =>
           fuzzyMatches(searchQuery, playlist.label),
         );
     if (isMobile) {
       list = list.filter((p) => p.label !== TOP_10_PLAYLIST_LABEL);
     }
     return list;
-  }, [searchQuery, playlistImages, isMobile]);
+  }, [searchQuery, shuffledPlaylists, isMobile]);
 
   // Include My Favorites card only when user has favorites, and when search matches or no search
   const showFavoritesCard =

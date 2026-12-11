@@ -6,6 +6,7 @@
 
 .app__content {
   height: 100vh;
+  height: 100dvh;
   /* Set by useAppContentOffset from measured fixed navbar + artists/playlist/moods */
   padding-top: var(
     --app-content-offset,
@@ -54,4 +55,5 @@ body:has(.footer--player) .app__content {
   overflow-y: auto;
   overflow-x: hidden;
   height: 100vh;
+  height: 100dvh;
 }

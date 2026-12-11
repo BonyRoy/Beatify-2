@@ -6,11 +6,14 @@ import React, {
   useCallback,
 } from "react";
 import {
-  fetchTrackPlayCounts,
+  subscribeToTrackPlayCounts,
   incrementTrackPlayCount as incrementTrackPlayCountService,
 } from "../services/trackPlayCountsService";
 
+import { getPlayCountWeek } from "../utils/playCountWeek";
+
 const TrackPlayCountsContext = createContext();
+const EMPTY_COUNTS = {};
 
 export const useTrackPlayCounts = () => {
   const ctx = useContext(TrackPlayCountsContext);
@@ -22,33 +25,45 @@ export const useTrackPlayCounts = () => {
 };
 
 export const TrackPlayCountsProvider = ({ children }) => {
-  const [counts, setCounts] = useState({});
+  const [week, setWeek] = useState(getPlayCountWeek);
+  const [snapshot, setSnapshot] = useState(null);
+  const counts = snapshot?.weekId === week.id ? snapshot.counts : EMPTY_COUNTS;
 
-  const loadCounts = useCallback(async () => {
-    const data = await fetchTrackPlayCounts();
-    setCounts(data);
+  const syncWeek = useCallback((currentWeek) => {
+    setWeek((previous) =>
+      previous.id === currentWeek.id ? previous : currentWeek,
+    );
   }, []);
 
   useEffect(() => {
-    loadCounts();
-  }, [loadCounts]);
-
-  // Refresh counts when app gains visibility (e.g. user returns to tab)
-  useEffect(() => {
-    const handleVisibility = () => {
-      if (document.visibilityState === "visible") {
-        loadCounts();
-      }
+    let timer;
+    const scheduleCheck = (endsAt) => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(checkWeek, Math.max(0, endsAt - Date.now()));
     };
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () => document.removeEventListener("visibilitychange", handleVisibility);
-  }, [loadCounts]);
+    const checkWeek = () => {
+      const currentWeek = getPlayCountWeek();
+      syncWeek(currentWeek);
+      scheduleCheck(currentWeek.endsAt);
+    };
+    scheduleCheck(week.endsAt);
+    document.addEventListener("visibilitychange", checkWeek);
+    window.addEventListener("focus", checkWeek);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", checkWeek);
+      window.removeEventListener("focus", checkWeek);
+    };
+  }, [syncWeek, week]);
+
+  useEffect(() => subscribeToTrackPlayCounts(
+    week.id,
+    (counts) => setSnapshot({ weekId: week.id, counts }),
+    (error) => console.warn("Failed to load weekly play counts:", error),
+  ), [week.id]);
 
   const getPlayCount = useCallback(
-    (trackUuid) => {
-      if (!trackUuid) return 0;
-      return counts[trackUuid] ?? 0;
-    },
+    (trackUuid) => counts[trackUuid] ?? 0,
     [counts],
   );
 
@@ -56,19 +71,12 @@ export const TrackPlayCountsProvider = ({ children }) => {
     const uuid = track?.uuid || track?.id;
     if (!uuid) return;
 
-    setCounts((prev) => ({
-      ...prev,
-      [uuid]: (prev[uuid] ?? 0) + 1,
-    }));
-
-    incrementTrackPlayCountService(uuid).catch(() => {
-      setCounts((prev) => {
-        const next = { ...prev };
-        next[uuid] = Math.max(0, (next[uuid] ?? 1) - 1);
-        return next;
-      });
+    const currentWeek = getPlayCountWeek();
+    syncWeek(currentWeek);
+    incrementTrackPlayCountService(uuid, currentWeek.id).catch((error) => {
+      console.warn("Failed to increment weekly play count:", error);
     });
-  }, []);
+  }, [syncWeek]);
 
   return (
     <TrackPlayCountsContext.Provider
@@ -76,7 +84,6 @@ export const TrackPlayCountsProvider = ({ children }) => {
         getPlayCount,
         incrementPlayCount,
         counts,
-        refreshCounts: loadCounts,
       }}
     >
       {children}

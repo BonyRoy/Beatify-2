@@ -138,8 +138,6 @@ const MobileTopTracksSection = ({
   isPlaying,
   onTrackClick,
 }) => {
-  if (!tracks.length) return null;
-
   return (
     <section className="mobile-top-tracks" aria-label="Top 10 of the Week">
       <div className="mobile-top-tracks__header">
@@ -152,6 +150,9 @@ const MobileTopTracksSection = ({
           Top 10 of the Week
         </h4>
       </div>
+      {tracks.length === 0 && (
+        <p className="mobile-top-tracks__empty">No plays recorded this week yet.</p>
+      )}
       <div className="mobile-top-tracks__grid">
         {tracks.map((track) => {
           const id = track.uuid || track.id;

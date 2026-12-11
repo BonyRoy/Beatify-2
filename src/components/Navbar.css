@@ -723,3 +723,22 @@
     font-weight: 600;
   }
 }
+
+.navbar {
+  border-bottom: 1px solid var(--nav-border);
+}
+
+.navbar__search {
+  min-height: 42px;
+  border-radius: 0.75rem;
+}
+
+.navbar__search:focus-within {
+  border-color: var(--text-hover);
+}
+
+@media (min-width: 769px) {
+  .navbar__search {
+    max-width: 36rem;
+  }
+}

@@ -14,10 +14,11 @@ import {
   FAVORITES_LOADED,
 } from "../components/ListeningStatsSync";
 import Playlist from "../components/Playlist";
+import DiscoveryHero from "../components/DiscoveryHero";
 import Artists, { trackMatchesSelectedArtist } from "../components/Artists";
 import MobileTopTracksSection from "../components/MobileTopTracksSection";
 import TopListenedArtistsPodium from "../components/TopListenedArtistsPodium";
-import { Disc3 } from "lucide-react";
+import { Disc3, LayoutGrid, ListMusic } from "lucide-react";
 import EraScrollSection from "../components/EraScrollSection";
 import { fetchMusicList } from "../services/musicService";
 import { usePlayer } from "../context/PlayerContext";
@@ -71,6 +72,11 @@ const EXCLUDED_ALBUM_KEYS = new Set(["rakshak", "single", "the hunting party"]);
 
 const albumKey = (name) =>
   (name || "").trim().replace(/\s+/g, " ").toLowerCase();
+
+const getAlbumCover = ({ key, artwork }) => {
+  const filename = Object.hasOwn(albumArtwork, key) ? albumArtwork[key] : null;
+  return filename ? `/album-art/${filename}` : artwork;
+};
 
 const getBrowseAlbums = (tracks) => {
   const albums = new Map();
@@ -506,6 +512,7 @@ const Home = () => {
   // Moods entry is disabled for now — fall back to tracks
   const view = rawView === "moods" ? "track" : rawView;
   const mobileView = view === "home" ? "playlist" : view;
+  const showDiscovery = !isMobile || mobileView === "playlist";
   const showFavorites = searchParams.get("favorites") === "true";
   const selectedArtist = searchParams.get("artist");
   const selectedAlbum = albumKey(searchParams.get("album"));
@@ -525,7 +532,7 @@ const Home = () => {
   const { getTopArtists, lastSongs } = useListeningHistory();
   const { counts: playCounts } = useTrackPlayCounts();
   const { fetchAlbumArt } = useAlbumArt();
-  const { playlistTrackIds } = usePlaylist();
+  const { playlistTrackIds, playlistImages } = usePlaylist();
 
   const [musicList, setMusicList] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -751,9 +758,32 @@ const Home = () => {
   }, [musicList]);
 
   const browseAlbums = useMemo(() => getBrowseAlbums(musicList), [musicList]);
+  const discoveryItems = [
+    ...browseAlbums.map((album) => ({
+      key: album.key,
+      name: album.name,
+      type: "album",
+      cover: getAlbumCover(album),
+    })),
+    ...playlistImages.map((playlist) => ({
+      key: playlist.id ?? playlist.label,
+      name: playlist.label,
+      type: "playlist",
+      cover: playlist.isUserPlaylist ? null : `/playlistbg/${playlist.image || "thar.png"}`,
+      userPlaylistId: playlist.isUserPlaylist ? playlist.id : null,
+    })),
+  ];
   const selectedAlbumName = browseAlbums.find(
     ({ key }) => key === selectedAlbum,
   )?.name;
+
+  const weeklyTopTracks = useMemo(
+    () => musicList
+      .filter((track) => playCounts[track.uuid || track.id] > 0)
+      .sort((a, b) => playCounts[b.uuid || b.id] - playCounts[a.uuid || a.id])
+      .slice(0, 10),
+    [musicList, playCounts],
+  );
 
   // Filter music list based on search, favorites filter, artist selection, or playlist selection
   const filteredMusicList = useMemo(() => {
@@ -762,28 +792,7 @@ const Home = () => {
     // Apply playlist filter first if present (highest priority)
     if (selectedPlaylist) {
       if (selectedPlaylist === "Top 10 of the Week") {
-        // Dynamic playlist from weekly play counts
-        const top10Uuids = Object.entries(playCounts)
-          .sort(([, a], [, b]) => b - a)
-          .slice(0, 10)
-          .map(([uuid]) => uuid);
-        if (top10Uuids.length > 0) {
-          filtered = filtered.filter((track) => {
-            const id = track.uuid || track.id;
-            return top10Uuids.includes(id);
-          });
-          // Preserve order by play count (highest first)
-          const uuidToOrder = Object.fromEntries(
-            top10Uuids.map((uuid, i) => [uuid, i]),
-          );
-          filtered = [...filtered].sort(
-            (a, b) =>
-              (uuidToOrder[a.uuid || a.id] ?? 999) -
-              (uuidToOrder[b.uuid || b.id] ?? 999),
-          );
-        } else {
-          return [];
-        }
+        filtered = weeklyTopTracks;
       } else if (playlistTrackIds[selectedPlaylist]) {
         const playlistUuids = playlistTrackIds[selectedPlaylist];
         if (playlistUuids.length > 0) {
@@ -856,7 +865,7 @@ const Home = () => {
     selectedEra,
     selectedTheme,
     favorites,
-    playCounts,
+    weeklyTopTracks,
     playlistTrackIds,
   ]);
 
@@ -867,7 +876,7 @@ const Home = () => {
         (a, b) => getUploadedAtMs(b) - getUploadedAtMs(a),
       );
     }
-    if (!isLoggedIn) return filteredMusicList;
+    if (!isLoggedIn || selectedPlaylist === "Top 10 of the Week") return filteredMusicList;
     return sortTracksByRelevance(
       filteredMusicList,
       getTopArtists(3),
@@ -885,26 +894,11 @@ const Home = () => {
     lastSongs,
   ]);
 
-  /** Weekly Top 10 for phone playlist column (grid below playlist strip) */
-  const top10TracksForMobile = useMemo(() => {
-    const top10Uuids = Object.entries(playCounts)
-      .sort(([, a], [, b]) => b - a)
-      .slice(0, 10)
-      .map(([uuid]) => uuid);
-    if (top10Uuids.length === 0) return [];
-    const rank = Object.fromEntries(top10Uuids.map((uuid, i) => [uuid, i]));
-    return [...musicList]
-      .filter((t) => top10Uuids.includes(t.uuid || t.id))
-      .sort(
-        (a, b) => (rank[a.uuid || a.id] ?? 999) - (rank[b.uuid || b.id] ?? 999),
-      );
-  }, [musicList, playCounts]);
-
   const handleMobileTopTrackClick = useCallback(
     (track) => {
-      selectTrack(track, top10TracksForMobile);
+      selectTrack(track, weeklyTopTracks);
     },
-    [selectTrack, top10TracksForMobile],
+    [selectTrack, weeklyTopTracks],
   );
 
   const handleTrackClick = useCallback(
@@ -1012,7 +1006,7 @@ const Home = () => {
         newSearchParams.delete("album");
         newSearchParams.delete("favorites");
         newSearchParams.delete("playlist");
-        if (isMobile && view === "playlist") {
+        if (isMobile && mobileView === "playlist") {
           newSearchParams.set("view", "track");
         }
         const savedArtists = JSON.parse(
@@ -1024,7 +1018,7 @@ const Home = () => {
       }
       setSearchParams(newSearchParams);
     },
-    [searchParams, setSearchParams, selectedArtist, isMobile, view],
+    [searchParams, setSearchParams, selectedArtist, isMobile, mobileView],
   );
 
   const handleEraClick = useCallback(
@@ -1037,13 +1031,13 @@ const Home = () => {
         newSearchParams.delete("album");
         newSearchParams.delete("playlist");
         newSearchParams.delete("favorites");
-        if (isMobile && view === "playlist") {
+        if (isMobile && mobileView === "playlist") {
           newSearchParams.set("view", "track");
         }
       }
       setSearchParams(newSearchParams);
     },
-    [searchParams, setSearchParams, selectedEra, isMobile, view],
+    [searchParams, setSearchParams, selectedEra, isMobile, mobileView],
   );
 
   const handleThemeClick = (theme) => {
@@ -1089,8 +1083,31 @@ const Home = () => {
 
   return (
     <div className={`home home--mobile-view-${mobileView}`}>
+      {isMobile && (
+        <nav className="home__view-switch" aria-label="Music library">
+          {[
+            { value: "playlist", label: "Discover", icon: <LayoutGrid size={17} aria-hidden="true" /> },
+            { value: "track", label: "Tracks", icon: <ListMusic size={17} aria-hidden="true" /> },
+          ].map(({ value, label, icon }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={mobileView === value}
+              onClick={() => {
+                if (mobileView === value) return;
+                const params = new URLSearchParams(searchParams);
+                params.set("view", value);
+                setSearchParams(params);
+              }}
+            >
+              {icon}
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
       <div className="home__grid">
-        <aside className="home__sidebar">
+        <aside className="home__sidebar" aria-label="Tracks">
           {showFavorites && !loading && !error && (
             <div className="home__sidebar-header">
               <h3 className="home__sidebar-title">
@@ -1236,18 +1253,19 @@ const Home = () => {
             )}
           </div>
         </aside>
-        <main
-          className={`home__main${
-            isMobile && view === "playlist"
-              ? " home__main--with-inline-artists"
-              : ""
-          }`}
-        >
-          {isMobile && view === "playlist" ? (
+        {showDiscovery && (
+          <section className="home__main" aria-labelledby="discovery-title">
             <div className="home__main-playlist-pane">
+              <DiscoveryHero
+                key={JSON.stringify(discoveryItems.map(({ type, key }) => [type, key]))}
+                items={discoveryItems}
+                onExplore={({ type, name }) => {
+                  setSearchParams(new URLSearchParams({ view: "track", [type]: name }));
+                }}
+              />
               <Playlist hasFavorites={favorites.length > 0} />
               <MobileTopTracksSection
-                tracks={top10TracksForMobile}
+                tracks={weeklyTopTracks}
                 currentTrackId={playingTrackId}
                 isPlaying={isPlaying}
                 onTrackClick={handleMobileTopTrackClick}
@@ -1269,11 +1287,9 @@ const Home = () => {
                   </div>
                   <div className="era-scroll__strip-wrap">
                     <div className="era-scroll__strip home__album-strip">
-                      {browseAlbums.map(({ key, name, artwork }) => {
-                        const filename = Object.hasOwn(albumArtwork, key)
-                          ? albumArtwork[key]
-                          : null;
-                        const cover = filename ? `/album-art/${filename}` : artwork;
+                      {browseAlbums.map((album) => {
+                        const { key, name } = album;
+                        const cover = getAlbumCover(album);
 
                         return (
                           <button
@@ -1310,18 +1326,18 @@ const Home = () => {
                 selectedArtist={selectedArtist}
                 onArtistClick={handleArtistClick}
               />
-              <EraScrollSection
-                eras={ERA_ORDER.filter((e) => availableEras.includes(e))}
-                selectedEra={selectedEra}
-                onEraClick={handleEraClick}
-              />
+              {isMobile && (
+                <EraScrollSection
+                  eras={ERA_ORDER.filter((era) => availableEras.includes(era))}
+                  selectedEra={selectedEra}
+                  onEraClick={handleEraClick}
+                />
+              )}
             </div>
-          ) : (
-            <Playlist hasFavorites={favorites.length > 0} />
-          )}
-        </main>
+          </section>
+        )}
         {isMobile && (
-          <section className="home__moods" aria-hidden={mobileView !== "moods"}>
+          <section className="home__moods" aria-hidden={view !== "moods"}>
             <div className="home__moods-grid">
               {ERA_ORDER.filter((e) => availableEras.includes(e)).map(
                 (era, idx) => (
@@ -1375,7 +1391,7 @@ const Home = () => {
             </div>
           </section>
         )}
-        <aside className="home__era">
+        <aside className="home__era" aria-label="Moods">
           <div className="home__era-header">
             <h4 className="home__era-title">
               <MoodsIconGradient />
@@ -1391,6 +1407,7 @@ const Home = () => {
                   key={era}
                   type="button"
                   className={`home__era-badge home__era-badge--${era.replace(/\s/g, "")} ${selectedEra === era ? "home__era-badge--selected" : ""}`}
+                  aria-pressed={selectedEra === era}
                   onClick={() => handleEraClick(era)}
                 >
                   {era}
@@ -1407,6 +1424,7 @@ const Home = () => {
                       key={theme}
                       type="button"
                       className={`home__era-theme-badge ${colorClass} ${selectedTheme === theme ? "home__era-theme-badge--selected" : ""} ${isLong ? "home__era-theme-badge--scroll" : ""}`}
+                      aria-pressed={selectedTheme === theme}
                       onClick={() => handleThemeClick(theme)}
                       title={theme}
                     >

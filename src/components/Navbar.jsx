@@ -554,7 +554,7 @@ const Navbar = () => {
           <input
             type="text"
             className="navbar__search-input"
-            placeholder="Search Here..."
+            placeholder="Search music"
             value={searchQuery}
             onChange={handleSearchChange}
             aria-label="Search tracks and artists"
@@ -775,7 +775,7 @@ const Navbar = () => {
           selectedPlaylist={selectedPlaylist}
           playlistImages={playlistImages}
         />
-      ) : showMobilePlaylistHome ? null : (
+      ) : !isMobile || showMobilePlaylistHome ? null : (
         <Artists
           artists={allArtists}
           selectedArtist={selectedArtist}

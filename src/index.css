@@ -16,20 +16,26 @@
 /* Dark theme (default) — near-black surfaces, slightly lifted chrome */
 :root,
 [data-theme="dark"] {
-  --bg: #030303;
+  --bg: #0c111b;
+  --library-panel: #121b2a;
+  --library-accent: #bcd9ff;
+  --library-accent-soft: #1b3457;
   --text-primary: #fafafa;
-  --text-muted: #94949e;
-  --nav-bg: #0c0c0c;
-  --nav-border: #1a1a1f;
+  --text-muted: #a0abc0;
+  --nav-bg: #101725;
+  --nav-border: #263449;
   /* Solid hover / modal chrome (slightly above --nav-bg) */
-  --surface-hover: #161618;
-  --text-hover: #a78bfa;
+  --surface-hover: #1a2639;
+  --text-hover: #80baff;
   --track-bg: rgba(255, 255, 255, 0.028);
   --track-bg-hover: rgba(255, 255, 255, 0.055);
 }
 
 [data-theme="light"] {
-  --bg: #fafafa;
+  --bg: #f4f0f7;
+  --library-panel: #fff;
+  --library-accent: #642aa6;
+  --library-accent-soft: #eee2fb;
   --text-primary: #18181b;
   --text-muted: #71717a;
   --nav-bg: #fff;
@@ -92,4 +98,9 @@ body {
   html {
     background-color: var(--nav-bg);
   }
+}
+
+:where(button, a, [role="button"]):focus-visible {
+  outline: 2px solid var(--text-hover);
+  outline-offset: 2px;
 }

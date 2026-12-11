@@ -1442,3 +1442,13 @@ body.footer-fullscreen-active {
   pointer-events: none;
   overflow: hidden;
 }
+
+.footer--player:not(.footer--fullscreen) {
+  background: var(--library-panel);
+  box-shadow: 0 -8px 34px rgb(0 0 0 / 15%);
+}
+
+.footer--player:not(.footer--fullscreen) .player__control-btn--play:not(:disabled) {
+  background: var(--library-accent);
+  color: var(--library-panel);
+}
