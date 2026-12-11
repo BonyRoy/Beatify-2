@@ -44,7 +44,8 @@
     min-height: 100svh;
     overflow: visible;
     padding-top: var(--app-content-offset, var(--navbar-stack-height, 60px));
-    padding-bottom: max(0px, env(safe-area-inset-bottom, 0px));
+    /* Safe-area only on inner panes — doubling it here left a ~70px empty band */
+    padding-bottom: 0;
   }
 
   body.mobile-playlist-no-fixed-strip main.app__content {
@@ -61,13 +62,13 @@
 
   /* Player bar overlays — reserve space at end of document scroll */
   body:has(.footer--player) main.app__content {
-    padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 98px;
   }
 }
 
 @media (max-width: 480px) {
   body:has(.footer--player) main.app__content {
-    padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 80px;
   }
 }
 

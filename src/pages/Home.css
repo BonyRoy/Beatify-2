@@ -882,14 +882,9 @@ body:has(.footer--player) .home__main-playlist-pane {
   .home__moods {
     flex: 1 1 auto;
     width: 100%;
-    min-height: calc(
-      100dvh - var(--app-content-offset, var(--navbar-stack-height, 60px)) -
-        3.5rem
-    );
-    min-height: calc(
-      100svh - var(--app-content-offset, var(--navbar-stack-height, 60px)) -
-        3.5rem
-    );
+    /* Fill the first screen only — extra min-height was padding empty space
+       under Artists when the section sat near the fold */
+    min-height: 0;
     height: auto;
     overflow: visible;
   }
@@ -1383,19 +1378,16 @@ body:has(.footer--player) .home__main-playlist-pane {
     min-height: 0;
   }
 
-  .home__sidebar-content {
-    padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 0px));
-  }
-
+  .home__sidebar-content,
   .home__main-playlist-pane {
-    padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 0px));
+    /* Single safe-area pad — was stacked with app__content and looked like a gap */
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
-  /* Document scroll: player inset is on main.app__content, not inner panes */
   body:has(.footer--player) .home__main-playlist-pane,
   body:has(.footer--player) .home__sidebar-content,
   body:has(.footer--player) .home__moods-grid {
-    padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 0px));
+    padding-bottom: 0;
   }
 
   .home__hero {
