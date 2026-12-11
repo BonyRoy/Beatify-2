@@ -6,15 +6,16 @@
 
 .app__content {
   /*
-   * iPhone Safari: use ONLY inset (no height). Mixing height:100% / 100dvh
-   * with inset:0 makes bottom:0 lose and leaves a dead band under the panel.
+   * Height from --app-height (layout viewport clientHeight via safeAreaFix).
+   * Avoid inset:0 + height together — iOS drops bottom and leaves a dead band.
    */
   position: fixed;
   top: 0;
-  right: 0;
-  bottom: 0;
   left: 0;
+  right: 0;
+  bottom: auto;
   width: 100%;
+  height: var(--app-height, 100%);
   /* Set by useAppContentOffset from measured fixed navbar + artists/playlist/moods */
   padding-top: var(
     --app-content-offset,
@@ -57,9 +58,10 @@
 .app__content--admin {
   position: fixed;
   top: 0;
-  right: 0;
-  bottom: 0;
   left: 0;
+  right: 0;
+  bottom: auto;
+  height: var(--app-height, 100%);
   padding-top: 0;
   padding-bottom: 0;
   overflow-y: auto;

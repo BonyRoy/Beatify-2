@@ -20,6 +20,21 @@ function measureEnvSafeTop() {
 }
 
 /**
+ * Use the *layout* viewport height (clientHeight), not visualViewport.
+ * visualViewport is shorter on iPhone Safari and leaves a dead band under the UI.
+ */
+export function applyAppViewportHeight() {
+  const root = document.documentElement;
+  const layoutH = root.clientHeight || window.innerHeight || 0;
+  const innerH = window.innerHeight || 0;
+  // Prefer the larger value so the shell always covers what Safari paints
+  const h = Math.max(layoutH, innerH);
+  if (h > 0) {
+    root.style.setProperty("--app-height", `${h}px`);
+  }
+}
+
+/**
  * Browser tab: no extra top inset (fixes empty white band in mobile Safari preview).
  * Home-screen shortcut: respect notch / status bar via CSS env() or a small JS fallback.
  */
@@ -42,11 +57,30 @@ export function applyIosSafeAreaTopFallback() {
     root.style.setProperty("--navbar-safe-top", "0px");
   }
 
+  applyAppViewportHeight();
   notifyHeaderStackChanged();
 }
 
 export default function initIosSafeAreaTopFallback() {
   applyIosSafeAreaTopFallback();
-  window.addEventListener("resize", applyIosSafeAreaTopFallback);
-  window.addEventListener("orientationchange", applyIosSafeAreaTopFallback);
+
+  const refresh = () => {
+    applyAppViewportHeight();
+    notifyHeaderStackChanged();
+  };
+
+  window.addEventListener("resize", () => {
+    applyIosSafeAreaTopFallback();
+  });
+  window.addEventListener("orientationchange", () => {
+    window.setTimeout(applyIosSafeAreaTopFallback, 50);
+    window.setTimeout(applyIosSafeAreaTopFallback, 300);
+  });
+
+  // Keep height in sync when Safari URL bar shows/hides
+  window.addEventListener("scroll", refresh, { passive: true });
+  const vv = window.visualViewport;
+  if (vv) {
+    vv.addEventListener("resize", refresh);
+  }
 }

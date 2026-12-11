@@ -5,6 +5,8 @@
   --navbar-safe-top: env(safe-area-inset-top, 0px);
   /* Legacy alias used in layout fallbacks before JS measures the navbar */
   --app-safe-top: var(--navbar-safe-top);
+  /* Layout viewport height — set by safeAreaFix.js */
+  --app-height: 100%;
 }
 
 * {
@@ -56,6 +58,7 @@ html {
 html,
 body {
   width: 100%;
+  height: 100%;
   min-height: 100%;
   -webkit-user-select: none;
   user-select: none;
@@ -63,10 +66,9 @@ body {
 }
 
 #root {
-  position: absolute;
-  inset: 0;
   width: 100%;
-  height: 100%;
+  height: var(--app-height, 100%);
+  min-height: var(--app-height, 100%);
   overflow: hidden;
 }
 
@@ -106,10 +108,9 @@ body {
     color 0.25s;
   overflow: hidden;
   overscroll-behavior: none;
-  position: fixed;
-  inset: 0;
+  /* Do not position:fixed the body on iOS — it breaks nested fixed shells */
   width: 100%;
-  /* no height — inset alone fills the iOS layout viewport */
+  height: var(--app-height, 100%);
 }
 
 @media (max-width: 768px) {
