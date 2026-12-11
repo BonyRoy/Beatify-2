@@ -20,6 +20,21 @@ function measureEnvSafeTop() {
 }
 
 /**
+ * iPhone Safari: 100dvh / inset:0 often leave a dead band under the URL bar
+ * or home indicator. Pin the app shell to the live visualViewport size.
+ */
+export function applyAppViewportHeight() {
+  const root = document.documentElement;
+  const vv = window.visualViewport;
+  const height = Math.round(vv?.height || window.innerHeight || 0);
+  const offsetTop = Math.round(vv?.offsetTop || 0);
+  if (height > 0) {
+    root.style.setProperty("--app-height", `${height}px`);
+  }
+  root.style.setProperty("--app-offset-top", `${offsetTop}px`);
+}
+
+/**
  * Browser tab: no extra top inset (fixes empty white band in mobile Safari preview).
  * Home-screen shortcut: respect notch / status bar via CSS env() or a small JS fallback.
  */
@@ -42,11 +57,28 @@ export function applyIosSafeAreaTopFallback() {
     root.style.setProperty("--navbar-safe-top", "0px");
   }
 
+  applyAppViewportHeight();
   notifyHeaderStackChanged();
 }
 
 export default function initIosSafeAreaTopFallback() {
   applyIosSafeAreaTopFallback();
-  window.addEventListener("resize", applyIosSafeAreaTopFallback);
-  window.addEventListener("orientationchange", applyIosSafeAreaTopFallback);
+
+  const onResize = () => {
+    applyAppViewportHeight();
+    applyIosSafeAreaTopFallback();
+  };
+
+  window.addEventListener("resize", onResize);
+  window.addEventListener("orientationchange", () => {
+    // iOS reports stale heights until after the rotation settles
+    window.setTimeout(onResize, 50);
+    window.setTimeout(onResize, 250);
+  });
+
+  const vv = window.visualViewport;
+  if (vv) {
+    vv.addEventListener("resize", applyAppViewportHeight);
+    vv.addEventListener("scroll", applyAppViewportHeight);
+  }
 }

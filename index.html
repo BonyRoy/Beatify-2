@@ -36,6 +36,26 @@
     <meta name="apple-mobile-web-app-title" content="Beatify" />
 
     <title>Beatify</title>
+    <!-- iPhone Safari: lock shell height to visualViewport before paint -->
+    <script>
+      (function () {
+        function setAppHeight() {
+          var vv = window.visualViewport;
+          var h = Math.round((vv && vv.height) || window.innerHeight || 0);
+          var top = Math.round((vv && vv.offsetTop) || 0);
+          if (h > 0) {
+            document.documentElement.style.setProperty("--app-height", h + "px");
+          }
+          document.documentElement.style.setProperty("--app-offset-top", top + "px");
+        }
+        setAppHeight();
+        window.addEventListener("resize", setAppHeight);
+        if (window.visualViewport) {
+          window.visualViewport.addEventListener("resize", setAppHeight);
+          window.visualViewport.addEventListener("scroll", setAppHeight);
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

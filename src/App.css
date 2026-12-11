@@ -5,11 +5,18 @@
 }
 
 .app__content {
-  /* Fixed fill avoids mobile 100dvh / toolbar gaps under the library panel */
+  /*
+   * iPhone Safari: pin to visualViewport (--app-height from safeAreaFix.js).
+   * inset:0 / 100dvh alone leave a dead --bg band under the toolbar.
+   */
   position: fixed;
-  inset: 0;
-  height: auto;
+  top: var(--app-offset-top, 0px);
+  left: 0;
+  right: 0;
+  bottom: auto;
   width: 100%;
+  height: var(--app-height, 100dvh);
+  max-height: var(--app-height, 100dvh);
   /* Set by useAppContentOffset from measured fixed navbar + artists/playlist/moods */
   padding-top: var(
     --app-content-offset,
@@ -48,10 +55,14 @@
 /* Admin page styling - no padding, allow scrolling */
 .app__content--admin {
   position: fixed;
-  inset: 0;
+  top: var(--app-offset-top, 0px);
+  left: 0;
+  right: 0;
+  bottom: auto;
+  height: var(--app-height, 100dvh);
+  max-height: var(--app-height, 100dvh);
   padding-top: 0;
   padding-bottom: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  height: auto;
 }
