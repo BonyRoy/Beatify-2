@@ -1376,7 +1376,7 @@ body:has(.footer--player) .home__main-playlist-pane {
   }
 
   .home .artists-section--inline {
-    padding-bottom: 7px;
+    padding-bottom: 0;
   }
 
   /* Player overlays — pad scroll column, not the document */
